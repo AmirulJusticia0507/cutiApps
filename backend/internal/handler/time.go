@@ -1,0 +1,5 @@
+package handler
+
+import "time"
+
+func timeNowUnix() int64 { return time.Now().Unix() }

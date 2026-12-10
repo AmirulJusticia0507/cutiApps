@@ -1,0 +1,409 @@
+{
+  "info": {
+    "_postman_id": "c9a2f4e6-7b1d-4a3e-9f10-2b5c8d7e6f01",
+    "name": "CutiApps API",
+    "description": "Koleksi endpoint Aplikasi Pengajuan Cuti Pegawai. Jalankan **Ambil CAPTCHA** sebelum **Login** (token CAPTCHA sekali pakai, berlaku 2 menit). Token JWT tersimpan otomatis ke variabel {{token}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api" },
+    { "key": "token", "value": "" },
+    { "key": "captcha_token", "value": "" },
+    { "key": "captcha_answer", "value": "" },
+    { "key": "cutiId", "value": "1" },
+    { "key": "pegawaiId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Ambil CAPTCHA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('captcha_token', body.token);",
+                  "// Hitung jawaban soal matematika, mis. \"7 - 2\" atau \"3 + 4\".",
+                  "const match = /^(\\d+)\\s*([+-])\\s*(\\d+)$/.exec(body.question.trim());",
+                  "const answer = match ? (match[2] === '-' ? Number(match[1]) - Number(match[3]) : Number(match[1]) + Number(match[3])) : '';",
+                  "pm.collectionVariables.set('captcha_answer', String(answer));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/auth/captcha", "host": ["{{baseUrl}}"], "path": ["auth", "captcha"] }
+          }
+        },
+        {
+          "name": "Login (admin OPD 145)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('token', body.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nip\": \"199401302019021001\",\n  \"password\": \"19940130\",\n  \"captcha_token\": \"{{captcha_token}}\",\n  \"captcha_answer\": {{captcha_answer}}\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          }
+        },
+        {
+          "name": "Profil Saya",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/auth/me", "host": ["{{baseUrl}}"], "path": ["auth", "me"] }
+          }
+        },
+        {
+          "name": "Ubah Password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password_lama\": \"19940130\",\n  \"password_baru\": \"password-baru-anda\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "password"]
+            }
+          }
+        },
+        {
+          "name": "Riwayat Password",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/auth/password/history",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "password", "history"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Referensi",
+      "item": [
+        {
+          "name": "Daftar OPD",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/opd", "host": ["{{baseUrl}}"], "path": ["opd"] }
+          }
+        },
+        {
+          "name": "Tambah OPD",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kode\": \"999\",\n  \"nama\": \"Dinas Contoh\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/opd", "host": ["{{baseUrl}}"], "path": ["opd"] }
+          }
+        },
+        {
+          "name": "Daftar Jenis Cuti",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/jenis-cuti", "host": ["{{baseUrl}}"], "path": ["jenis-cuti"] }
+          }
+        },
+        {
+          "name": "Tambah Jenis Cuti",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kode\": \"CX\",\n  \"nama\": \"Cuti Contoh\",\n  \"kuota_tahunan\": 0,\n  \"potong_kuota\": false,\n  \"metode_hitung\": \"hari_kerja\",\n  \"wajib_lampiran\": false\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/jenis-cuti", "host": ["{{baseUrl}}"], "path": ["jenis-cuti"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pegawai",
+      "item": [
+        {
+          "name": "Daftar Pegawai",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/pegawai?q=",
+              "host": ["{{baseUrl}}"],
+              "path": ["pegawai"],
+              "query": [{ "key": "q", "value": "" }]
+            }
+          }
+        },
+        {
+          "name": "Detail Pegawai",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/pegawai/{{pegawaiId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["pegawai", "{{pegawaiId}}"]
+            }
+          }
+        },
+        {
+          "name": "Tambah Pegawai",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nip\": \"199901012030011001\",\n  \"nama\": \"PEGAWAI BARU\",\n  \"role\": 2,\n  \"password\": \"19990101\",\n  \"aktif\": true\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/pegawai", "host": ["{{baseUrl}}"], "path": ["pegawai"] }
+          }
+        },
+        {
+          "name": "Ubah Pegawai",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nip\": \"199901012030011001\",\n  \"nama\": \"PEGAWAI BARU\",\n  \"role\": 2,\n  \"aktif\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pegawai/{{pegawaiId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["pegawai", "{{pegawaiId}}"]
+            }
+          }
+        },
+        {
+          "name": "Hapus Pegawai",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/pegawai/{{pegawaiId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["pegawai", "{{pegawaiId}}"]
+            }
+          }
+        },
+        {
+          "name": "Reset Password Pegawai",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/pegawai/{{pegawaiId}}/reset-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["pegawai", "{{pegawaiId}}", "reset-password"]
+            }
+          }
+        },
+        {
+          "name": "Riwayat Password Pegawai",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/pegawai/{{pegawaiId}}/password-history",
+              "host": ["{{baseUrl}}"],
+              "path": ["pegawai", "{{pegawaiId}}", "password-history"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cuti",
+      "item": [
+        {
+          "name": "Daftar Cuti",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/cuti?status=1&limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuti"],
+              "query": [
+                { "key": "status", "value": "1" },
+                { "key": "jenis_cuti", "value": "", "disabled": true },
+                { "key": "pegawai_id", "value": "", "disabled": true },
+                { "key": "tanggal_awal", "value": "", "disabled": true },
+                { "key": "tanggal_akhir", "value": "", "disabled": true },
+                { "key": "limit", "value": "50" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Detail Cuti",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/cuti/{{cutiId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuti", "{{cutiId}}"]
+            }
+          }
+        },
+        {
+          "name": "Ajukan Cuti (CT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "if (body.data) pm.collectionVariables.set('cutiId', body.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "jenis_cuti_id", "value": "1", "type": "text" },
+                { "key": "tanggal_awal", "value": "2026-03-02", "type": "text" },
+                { "key": "tanggal_akhir", "value": "2026-03-04", "type": "text" },
+                { "key": "alasan", "value": "Keperluan keluarga", "type": "text" }
+              ]
+            },
+            "url": { "raw": "{{baseUrl}}/cuti", "host": ["{{baseUrl}}"], "path": ["cuti"] }
+          }
+        },
+        {
+          "name": "Ajukan Cuti Sakit (CS + PDF)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "jenis_cuti_id", "value": "2", "type": "text" },
+                { "key": "tanggal_awal", "value": "2026-03-02", "type": "text" },
+                { "key": "tanggal_akhir", "value": "2026-03-03", "type": "text" },
+                { "key": "alasan", "value": "Demam", "type": "text" },
+                { "key": "lampiran", "type": "file", "src": "" }
+              ]
+            },
+            "url": { "raw": "{{baseUrl}}/cuti", "host": ["{{baseUrl}}"], "path": ["cuti"] }
+          }
+        },
+        {
+          "name": "Ubah Cuti",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "jenis_cuti_id", "value": "1", "type": "text" },
+                { "key": "tanggal_awal", "value": "2026-03-02", "type": "text" },
+                { "key": "tanggal_akhir", "value": "2026-03-05", "type": "text" },
+                { "key": "alasan", "value": "Diperbarui", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cuti/{{cutiId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuti", "{{cutiId}}"]
+            }
+          }
+        },
+        {
+          "name": "Hapus Cuti",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/cuti/{{cutiId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuti", "{{cutiId}}"]
+            }
+          }
+        },
+        {
+          "name": "Verifikasi Cuti",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": 2,\n  \"catatan\": \"Disetujui\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/cuti/{{cutiId}}/verifikasi",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuti", "{{cutiId}}", "verifikasi"]
+            }
+          }
+        },
+        {
+          "name": "Preview Lampiran",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/cuti/{{cutiId}}/lampiran",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuti", "{{cutiId}}", "lampiran"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+meta {
+  name: Ajukan Cuti Sakit (PDF)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/cuti
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:multipart-form {
+  jenis_cuti_id: 2
+  tanggal_awal: 2026-03-02
+  tanggal_akhir: 2026-03-03
+  alasan: Demam
+  lampiran: @file(surat-dokter.pdf)
+}

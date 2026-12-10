@@ -1,0 +1,19 @@
+meta {
+  name: Ambil CAPTCHA
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/auth/captcha
+  body: none
+  auth: none
+}
+
+script:post-response {
+  bru.setVar("captcha_token", res.body.token);
+  // Hitung jawaban soal matematika, mis. "7 - 2" atau "3 + 4".
+  const m = /^(\d+)\s*([+-])\s*(\d+)$/.exec(String(res.body.question).trim());
+  const answer = m ? (m[2] === "-" ? Number(m[1]) - Number(m[3]) : Number(m[1]) + Number(m[3])) : "";
+  bru.setVar("captcha_answer", answer);
+}

@@ -1,0 +1,15 @@
+meta {
+  name: Daftar OPD
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/opd
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

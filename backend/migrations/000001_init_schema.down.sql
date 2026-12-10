@@ -1,0 +1,6 @@
+-- Rollback 000001_init_schema
+DROP TABLE IF EXISTS cuti;
+DROP TABLE IF EXISTS kuota_cuti;
+DROP TABLE IF EXISTS pegawai;
+DROP TABLE IF EXISTS jenis_cuti;
+DROP TABLE IF EXISTS opd;

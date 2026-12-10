@@ -1,0 +1,15 @@
+meta {
+  name: Preview Lampiran
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/cuti/{{cutiId}}/lampiran
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

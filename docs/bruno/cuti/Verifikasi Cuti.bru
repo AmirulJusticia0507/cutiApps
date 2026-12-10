@@ -1,0 +1,26 @@
+meta {
+  name: Verifikasi Cuti
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/cuti/{{cutiId}}/verifikasi
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "status": 2,
+    "catatan": "Disetujui"
+  }
+}

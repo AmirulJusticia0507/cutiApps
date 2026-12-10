@@ -1,0 +1,29 @@
+meta {
+  name: Login
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/auth/login
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "nip": "199401302019021001",
+    "password": "19940130",
+    "captcha_token": "{{captcha_token}}",
+    "captcha_answer": {{captcha_answer}}
+  }
+}
+
+script:post-response {
+  bru.setVar("token", res.body.token);
+  bru.setVar("pegawaiId", res.body.user.id);
+}

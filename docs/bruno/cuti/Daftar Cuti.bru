@@ -1,0 +1,24 @@
+meta {
+  name: Daftar Cuti
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/cuti
+  body: none
+  auth: bearer
+}
+
+params:query {
+  status: 
+  jenis_cuti: 
+  pegawai_id: 
+  tanggal_awal: 
+  tanggal_akhir: 
+  limit: 50
+}
+
+auth:bearer {
+  token: {{token}}
+}

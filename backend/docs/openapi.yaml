@@ -1,0 +1,1065 @@
+openapi: 3.0.3
+info:
+  title: API Aplikasi Pengajuan Cuti Pegawai
+  version: 1.0.0
+  description: |
+    REST API untuk pengajuan, verifikasi, dan pelaporan cuti pegawai.
+
+    **Autentikasi:** Login dengan NIP + password untuk memperoleh JWT, lalu
+    sertakan header `Authorization: Bearer <token>` pada setiap request terproteksi.
+
+    **Role:** `1` = Admin Kepegawaian, `2` = Pegawai.
+
+    **Status pengajuan:** `1` = Pengajuan, `2` = Disetujui, `3` = Ditolak.
+servers:
+  - url: http://localhost:8080/api
+    description: Local development
+tags:
+  - name: Auth
+    description: Autentikasi & profil user
+  - name: Referensi
+    description: Data referensi OPD & jenis cuti
+  - name: Pegawai
+    description: Master data pegawai (khusus admin kepegawaian)
+  - name: Cuti
+    description: Pengajuan, verifikasi, lampiran, dan laporan cuti
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        code:
+          type: integer
+          example: 401
+        message:
+          type: string
+          example: "NIP atau password salah"
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: integer
+          example: 200
+        data:
+          description: Data respons endpoint.
+
+    LoginRequest:
+      type: object
+      required: [nip, password, captcha_token, captcha_answer]
+      properties:
+        nip:
+          type: string
+          example: "199001012015011001"
+        password:
+          type: string
+          description: Default akun baru = 8 digit pertama NIP.
+          example: "19900101"
+        captcha_token:
+          type: string
+          description: Token sekali pakai dari GET /auth/captcha.
+        captcha_answer:
+          type: integer
+          description: Jawaban operasi matematika CAPTCHA.
+
+    CaptchaResponse:
+      type: object
+      required: [question, token]
+      properties:
+        question:
+          type: string
+          example: "8 + 5"
+        token:
+          type: string
+          description: Token sekali pakai, berlaku dua menit.
+
+    ChangePasswordRequest:
+      type: object
+      required: [password_lama, password_baru]
+      properties:
+        password_lama:
+          type: string
+          example: "19900101"
+        password_baru:
+          type: string
+          description: Minimal 8 karakter dan berbeda dari password lama.
+          example: "rahasia123"
+
+    PasswordHistory:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 15
+        pegawai_id:
+          type: integer
+          example: 5
+        changed_by:
+          type: integer
+          nullable: true
+          example: 5
+        changed_by_nama:
+          type: string
+          example: "Budi Santoso"
+        aksi:
+          type: string
+          enum: [dibuat, ubah_sendiri, ubah_admin, reset_admin]
+          example: ubah_sendiri
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-12-10T10:45:00+07:00"
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        user:
+          $ref: '#/components/schemas/User'
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        nip:
+          type: string
+          example: "199001012015011001"
+        nama:
+          type: string
+          example: "Budi Santoso"
+        role:
+          type: integer
+          enum: [1, 2]
+          example: 2
+        opd:
+          $ref: '#/components/schemas/Opd'
+        sisa_kuota_ct:
+          type: integer
+          example: 10
+
+    Opd:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        kode:
+          type: string
+          example: "145"
+        nama:
+          type: string
+          example: "Dinas Komunikasi Informatika dan Persandian"
+
+    OpdInput:
+      type: object
+      required: [kode, nama]
+      properties:
+        kode:
+          type: string
+          example: "145"
+        nama:
+          type: string
+          example: "Dinas Komunikasi Informatika dan Persandian"
+
+    JenisCuti:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        kode:
+          type: string
+          enum: [CT, CS, CAP, CB, CM]
+          example: "CT"
+        nama:
+          type: string
+          example: "Cuti Tahunan"
+        kuota_tahunan:
+          type: integer
+          example: 12
+        potong_kuota:
+          type: boolean
+          example: true
+        metode_hitung:
+          type: string
+          enum: [hari_kerja, hari_kalender]
+          example: "hari_kerja"
+        wajib_lampiran:
+          type: boolean
+          example: false
+
+    JenisCutiInput:
+      type: object
+      required: [kode, nama, metode_hitung]
+      properties:
+        kode:
+          type: string
+          example: "CT"
+        nama:
+          type: string
+          example: "Cuti Tahunan"
+        kuota_tahunan:
+          type: integer
+          example: 12
+        potong_kuota:
+          type: boolean
+          example: true
+        metode_hitung:
+          type: string
+          enum: [hari_kerja, hari_kalender]
+        wajib_lampiran:
+          type: boolean
+          example: false
+
+    Pegawai:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 5
+        nip:
+          type: string
+          example: "199001012015011001"
+        nama:
+          type: string
+          example: "Budi Santoso"
+        opd_id:
+          type: integer
+          example: 1
+        opd:
+          $ref: '#/components/schemas/Opd'
+        role:
+          type: integer
+          enum: [1, 2]
+          example: 2
+        sisa_kuota_ct:
+          type: integer
+          example: 12
+        aktif:
+          type: boolean
+          example: true
+
+    PegawaiInput:
+      type: object
+      required: [nip, nama, role]
+      properties:
+        nip:
+          type: string
+          example: "199901012020011001"
+        nama:
+          type: string
+          example: "Pegawai Baru"
+        role:
+          type: integer
+          enum: [1, 2]
+          example: 2
+        password:
+          type: string
+          description: Opsional; jika kosong saat create, dipakai 8 digit pertama NIP. Minimal 8 karakter.
+          example: "19990101"
+        aktif:
+          type: boolean
+          example: true
+
+    Cuti:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 12
+        pegawai_id:
+          type: integer
+          example: 5
+        nip:
+          type: string
+          example: "199001012015011001"
+        nama_pegawai:
+          type: string
+          example: "Budi Santoso"
+        opd:
+          $ref: '#/components/schemas/Opd'
+        jenis_cuti:
+          $ref: '#/components/schemas/JenisCuti'
+        tanggal_awal:
+          type: string
+          format: date
+          example: "2026-01-05"
+        tanggal_akhir:
+          type: string
+          format: date
+          example: "2026-01-07"
+        jumlah_hari:
+          type: integer
+          example: 3
+        alasan:
+          type: string
+          example: "Demam dan perlu istirahat"
+        status:
+          type: integer
+          enum: [1, 2, 3]
+          example: 1
+        lampiran_url:
+          type: string
+          nullable: true
+          example: "/api/cuti/12/lampiran"
+        catatan_verifikasi:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    TransaksiKuota:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        pegawai_id:
+          type: integer
+        nip:
+          type: string
+        nama_pegawai:
+          type: string
+        jenis_cuti_id:
+          type: integer
+        kode_jenis_cuti:
+          type: string
+        nama_jenis_cuti:
+          type: string
+        tahun:
+          type: integer
+        jenis_transaksi:
+          type: string
+          enum: [saldo_awal, pemakaian]
+        perubahan_hari:
+          type: integer
+          description: Negatif untuk hari yang sudah terpakai.
+        keterangan:
+          type: string
+        cuti_id:
+          type: integer
+          nullable: true
+        tanggal_awal:
+          type: string
+          format: date
+          nullable: true
+        tanggal_akhir:
+          type: string
+          format: date
+          nullable: true
+        jumlah_hari_cuti:
+          type: integer
+          nullable: true
+        alasan_cuti:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    RingkasanKuota:
+      type: object
+      properties:
+        tahun:
+          type: integer
+        kuota:
+          type: integer
+        terpakai:
+          type: integer
+        sisa:
+          type: integer
+        transaksi:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransaksiKuota'
+
+    CutiInput:
+      type: object
+      required: [jenis_cuti_id, tanggal_awal, tanggal_akhir]
+      properties:
+        pegawai_id:
+          type: integer
+          description: Wajib untuk admin; diabaikan untuk pegawai (otomatis dari token).
+          example: 5
+        jenis_cuti_id:
+          type: integer
+          example: 2
+        tanggal_awal:
+          type: string
+          format: date
+          example: "2026-01-05"
+        tanggal_akhir:
+          type: string
+          format: date
+          example: "2026-01-07"
+        alasan:
+          type: string
+          example: "Demam dan perlu istirahat"
+        lampiran:
+          type: string
+          format: binary
+          description: "Wajib untuk jenis cuti CS. Format PDF, maksimal 2 MB."
+
+    VerifikasiInput:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: integer
+          enum: [2, 3]
+          description: "2 = Disetujui, 3 = Ditolak"
+          example: 2
+        catatan:
+          type: string
+          example: "Disetujui"
+
+  responses:
+    Unauthorized:
+      description: Token tidak ada / tidak valid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Tidak memiliki hak akses
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Data tidak ditemukan
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadRequest:
+      description: Permintaan tidak valid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+paths:
+  # ───────────────────────────── Auth ─────────────────────────────
+  /auth/captcha:
+    get:
+      tags: [Auth]
+      summary: Buat CAPTCHA matematika lokal
+      security: []
+      responses:
+        '200':
+          description: Soal CAPTCHA baru
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptchaResponse'
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login (NIP + password + CAPTCHA)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Profil user + sisa kuota
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profil user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/password:
+    put:
+      tags: [Auth]
+      summary: Ubah password sendiri
+      description: Mengubah password akun yang sedang login (semua role).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Password berhasil diubah
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/password/history:
+    get:
+      tags: [Auth]
+      summary: Riwayat perubahan password sendiri
+      description: Menampilkan riwayat pembuatan, perubahan, dan reset password akun yang sedang login.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar riwayat password, terbaru di atas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PasswordHistory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ─────────────────────────── Referensi ──────────────────────────
+  /opd:
+    get:
+      tags: [Referensi]
+      summary: Daftar OPD
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar OPD
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Opd'
+    post:
+      tags: [Referensi]
+      summary: Tambah OPD (admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpdInput'
+      responses:
+        '201':
+          description: OPD dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opd'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /jenis-cuti:
+    get:
+      tags: [Referensi]
+      summary: Daftar jenis cuti
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar jenis cuti
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JenisCuti'
+    post:
+      tags: [Referensi]
+      summary: Tambah jenis cuti (admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JenisCutiInput'
+      responses:
+        '201':
+          description: Jenis cuti dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JenisCuti'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /kuota/transaksi:
+    get:
+      tags: [Cuti]
+      summary: Ringkasan dan buku transaksi kuota pegawai
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: pegawai_id
+          in: query
+          schema:
+            type: integer
+          description: Wajib untuk admin; pegawai biasa otomatis dibatasi ke dirinya sendiri.
+        - name: jenis_cuti
+          in: query
+          schema:
+            type: string
+            default: CT
+        - name: tahun
+          in: query
+          schema:
+            type: integer
+            example: 2026
+      responses:
+        '200':
+          description: Ringkasan kuota dan daftar transaksinya.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: '#/components/schemas/RingkasanKuota'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  # ──────────────────────────── Pegawai ───────────────────────────
+  /pegawai:
+    get:
+      tags: [Pegawai]
+      summary: Daftar pegawai pada OPD admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Pencarian nama / NIP
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Daftar pegawai
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pegawai'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Pegawai]
+      summary: Tambah pegawai
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PegawaiInput'
+      responses:
+        '201':
+          description: Pegawai dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pegawai'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /pegawai/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [Pegawai]
+      summary: Detail pegawai
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Detail pegawai
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pegawai'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Pegawai]
+      summary: Ubah pegawai
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PegawaiInput'
+      responses:
+        '200':
+          description: Pegawai diubah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pegawai'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Pegawai]
+      summary: Hapus pegawai
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Pegawai dihapus
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /pegawai/{id}/reset-password:
+    post:
+      tags: [Pegawai]
+      summary: Reset password pegawai (admin)
+      description: Mengembalikan password pegawai ke 8 digit pertama NIP dan mencatat riwayat.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Password berhasil direset
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "password berhasil direset ke 8 digit pertama NIP"
+                  password_sementara:
+                    type: string
+                    example: "19900101"
+                  pegawai:
+                    $ref: '#/components/schemas/Pegawai'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /pegawai/{id}/password-history:
+    get:
+      tags: [Pegawai]
+      summary: Riwayat password pegawai (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Daftar riwayat password pegawai
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PasswordHistory'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ────────────────────────────── Cuti ────────────────────────────
+  /cuti:
+    get:
+      tags: [Cuti]
+      summary: Daftar / laporan cuti dengan filter
+      description: |
+        Pegawai hanya menerima data pribadi; admin menerima data seluruh pegawai OPD-nya
+        dan dapat memfilter berdasarkan pegawai.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tanggal_awal
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: tanggal_akhir
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: jenis_cuti
+          in: query
+          schema:
+            type: string
+          description: Kode jenis cuti (CT, CS, CAP, CB, CM)
+        - name: status
+          in: query
+          schema:
+            type: integer
+            enum: [1, 2, 3]
+        - name: pegawai_id
+          in: query
+          schema:
+            type: integer
+          description: Khusus admin
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Daftar cuti
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Cuti'
+                  total:
+                    type: integer
+                    example: 42
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 10
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Cuti]
+      summary: Ajukan cuti
+      description: |
+        Mengirim pengajuan cuti. Gunakan `multipart/form-data` agar dapat menyertakan
+        lampiran PDF (wajib untuk CS, maksimal 2 MB). Jumlah hari dihitung otomatis oleh
+        server sesuai metode jenis cuti. Pengajuan ditolak (409) bila tanggalnya beririsan
+        dengan pengajuan lain milik pegawai yang sama (status 1 atau 2).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CutiInput'
+      responses:
+        '201':
+          description: Pengajuan dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cuti'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Tanggal cuti bentrok dengan pengajuan lain pegawai tersebut
+
+  /cuti/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [Cuti]
+      summary: Detail cuti
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Detail cuti
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cuti'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Cuti]
+      summary: Edit cuti (hanya status 1)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CutiInput'
+      responses:
+        '200':
+          description: Cuti diubah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cuti'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Tanggal cuti bentrok dengan pengajuan lain pegawai tersebut
+    delete:
+      tags: [Cuti]
+      summary: Hapus cuti (khusus admin, bukan status 2)
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Cuti dihapus
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /cuti/{id}/lampiran:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [Cuti]
+      summary: Preview / unduh lampiran PDF
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Berkas PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /cuti/{id}/verifikasi:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    patch:
+      tags: [Cuti]
+      summary: Verifikasi cuti (setujui / tolak)
+      description: |
+        Khusus admin kepegawaian. `status=2` menyetujui dan mengurangi kuota secara final;
+        `status=3` menolak tanpa mengurangi kuota. Hanya berlaku untuk pengajuan berstatus 1.
+        Proses verifikasi berjalan dalam satu transaksi database: baris cuti dikunci,
+        bentrok dengan cuti yang sudah disetujui diperiksa, kuota dipotong per tahun,
+        lalu status diperbarui. Bila ada langkah yang gagal, seluruh perubahan dibatalkan.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifikasiInput'
+      responses:
+        '200':
+          description: Verifikasi berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cuti'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Tanggal bentrok dengan cuti lain yang sudah disetujui, atau pengajuan sudah diproses

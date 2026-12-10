@@ -1,0 +1,97 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+)
+
+// Config menampung seluruh konfigurasi aplikasi dari environment variable.
+type Config struct {
+	AppPort        string
+	DBHost         string
+	DBPort         string
+	DBUser         string
+	DBPassword     string
+	DBName         string
+	DBSSLMode      string
+	JWTSecret      string
+	JWTExpireHours int
+	UploadDir      string
+	MaxUploadMB    int64
+	AllowedOrigins []string
+}
+
+// Load membaca konfigurasi dari environment dengan nilai default yang aman.
+func Load() Config {
+	return Config{
+		AppPort:        env("APP_PORT", "8080"),
+		DBHost:         env("DB_HOST", "localhost"),
+		DBPort:         env("DB_PORT", "5432"),
+		DBUser:         env("DB_USER", "postgres"),
+		DBPassword:     env("DB_PASSWORD", ""),
+		DBName:         env("DB_NAME", "cutiapps"),
+		DBSSLMode:      env("DB_SSLMODE", "disable"),
+		JWTSecret:      env("JWT_SECRET", ""),
+		JWTExpireHours: envInt("JWT_EXPIRE_HOURS", 24),
+		UploadDir:      env("UPLOAD_DIR", "./uploads"),
+		MaxUploadMB:    int64(envInt("MAX_UPLOAD_MB", 2)),
+		AllowedOrigins: splitCSV(os.Getenv("CORS_ALLOWED_ORIGINS")),
+	}
+}
+
+// Validate memastikan rahasia dan batas operasi minimum telah disediakan.
+func (c Config) Validate() error {
+	if len(c.JWTSecret) < 32 || c.JWTSecret == "super-secret-key-change-me" {
+		return errors.New("JWT_SECRET wajib diisi dengan nilai acak minimal 32 karakter")
+	}
+	if c.DBPassword == "" || c.DBPassword == "postgres" {
+		return errors.New("DB_PASSWORD wajib diisi dan tidak boleh memakai nilai bawaan")
+	}
+	if c.JWTExpireHours < 1 || c.JWTExpireHours > 24 {
+		return errors.New("JWT_EXPIRE_HOURS harus antara 1 dan 24")
+	}
+	if c.MaxUploadMB < 1 || c.MaxUploadMB > 10 {
+		return errors.New("MAX_UPLOAD_MB harus antara 1 dan 10")
+	}
+	if c.DBSSLMode != "disable" && c.DBSSLMode != "require" && c.DBSSLMode != "verify-ca" && c.DBSSLMode != "verify-full" {
+		return errors.New("DB_SSLMODE tidak valid")
+	}
+	return nil
+}
+
+// DSN menghasilkan connection string PostgreSQL.
+func (c Config) DSN() string {
+	return fmt.Sprintf(
+		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
+		c.DBHost, c.DBPort, c.DBUser, c.DBPassword, c.DBName, c.DBSSLMode,
+	)
+}
+
+func splitCSV(raw string) []string {
+	var origins []string
+	for _, value := range strings.Split(raw, ",") {
+		if value = strings.TrimSpace(value); value != "" {
+			origins = append(origins, value)
+		}
+	}
+	return origins
+}
+
+func env(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+func envInt(key string, def int) int {
+	if v := os.Getenv(key); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			return n
+		}
+	}
+	return def
+}

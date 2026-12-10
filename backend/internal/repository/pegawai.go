@@ -1,0 +1,141 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+
+	"cutiapps/backend/internal/model"
+)
+
+type PegawaiRepo struct{ db *sql.DB }
+
+func NewPegawaiRepo(db *sql.DB) *PegawaiRepo { return &PegawaiRepo{db: db} }
+
+const pegawaiSelect = `
+SELECT p.id, p.nip, p.nama, p.opd_id, p.role, p.password_hash, p.aktif,
+       o.id, o.kode, o.nama,
+       COALESCE(kc.kuota - kc.terpakai, 0) AS sisa_ct
+FROM pegawai p
+JOIN opd o ON o.id = p.opd_id
+LEFT JOIN jenis_cuti jc ON jc.kode = 'CT'
+LEFT JOIN kuota_cuti kc
+       ON kc.pegawai_id = p.id
+      AND kc.jenis_cuti_id = jc.id
+      AND kc.tahun = EXTRACT(YEAR FROM now())::int
+`
+
+func scanPegawai(sc interface{ Scan(...any) error }) (model.Pegawai, error) {
+	var p model.Pegawai
+	var o model.OPD
+	err := sc.Scan(
+		&p.ID, &p.NIP, &p.Nama, &p.OPDID, &p.Role, &p.PasswordHash, &p.Aktif,
+		&o.ID, &o.Kode, &o.Nama, &p.SisaKuotaCT,
+	)
+	if err != nil {
+		return p, err
+	}
+	p.OPD = &o
+	return p, nil
+}
+
+func (r *PegawaiRepo) FindByNIP(ctx context.Context, nip string) (*model.Pegawai, error) {
+	row := r.db.QueryRowContext(ctx, pegawaiSelect+` WHERE p.nip = $1`, nip)
+	p, err := scanPegawai(row)
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+func (r *PegawaiRepo) FindByID(ctx context.Context, id int) (*model.Pegawai, error) {
+	row := r.db.QueryRowContext(ctx, pegawaiSelect+` WHERE p.id = $1`, id)
+	p, err := scanPegawai(row)
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+func (r *PegawaiRepo) List(ctx context.Context, opdID int, q string) ([]model.Pegawai, error) {
+	query := pegawaiSelect + ` WHERE p.opd_id = $1`
+	args := []any{opdID}
+	if q != "" {
+		query += ` AND (p.nama ILIKE $2 OR p.nip ILIKE $2)`
+		args = append(args, "%"+q+"%")
+	}
+	query += ` ORDER BY p.nama`
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []model.Pegawai{}
+	for rows.Next() {
+		p, err := scanPegawai(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (r *PegawaiRepo) Create(ctx context.Context, p model.Pegawai) (model.Pegawai, error) {
+	var id int
+	err := r.db.QueryRowContext(ctx,
+		`INSERT INTO pegawai (nip, nama, opd_id, role, password_hash, aktif)
+		 VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+		p.NIP, p.Nama, p.OPDID, p.Role, p.PasswordHash, p.Aktif,
+	).Scan(&id)
+	if err != nil {
+		return model.Pegawai{}, err
+	}
+
+	// Berikan kuota default untuk jenis cuti yang memotong kuota.
+	if _, err := r.db.ExecContext(ctx,
+		`INSERT INTO kuota_cuti (pegawai_id, jenis_cuti_id, tahun, kuota, terpakai)
+		 SELECT $1, jc.id, EXTRACT(YEAR FROM now())::int, jc.kuota_tahunan, 0
+		 FROM jenis_cuti jc WHERE jc.potong_kuota = true
+		 ON CONFLICT (pegawai_id, jenis_cuti_id, tahun) DO NOTHING`, id,
+	); err != nil {
+		return model.Pegawai{}, err
+	}
+
+	return *mustFind(ctx, r, id), nil
+}
+
+func (r *PegawaiRepo) Update(ctx context.Context, id int, p model.Pegawai) (model.Pegawai, error) {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE pegawai SET nip=$1, nama=$2, role=$3, aktif=$4, updated_at=now()
+		 WHERE id=$5 AND opd_id=$6`,
+		p.NIP, p.Nama, p.Role, p.Aktif, id, p.OPDID,
+	)
+	if err != nil {
+		return model.Pegawai{}, err
+	}
+	return *mustFind(ctx, r, id), nil
+}
+
+func (r *PegawaiRepo) UpdatePassword(ctx context.Context, id int, hash string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE pegawai SET password_hash=$1, updated_at=now() WHERE id=$2`, hash, id)
+	return err
+}
+
+func (r *PegawaiRepo) Delete(ctx context.Context, id, opdID int) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM pegawai WHERE id=$1 AND opd_id=$2`, id, opdID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+func mustFind(ctx context.Context, r *PegawaiRepo, id int) *model.Pegawai {
+	p, err := r.FindByID(ctx, id)
+	if err != nil {
+		return &model.Pegawai{ID: id}
+	}
+	return p
+}

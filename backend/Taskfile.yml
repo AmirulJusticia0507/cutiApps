@@ -1,0 +1,58 @@
+version: '3'
+
+# Muat konfigurasi dari .env di root repo (APP_PORT, DB_*, JWT_*, dst).
+dotenv:
+  - ../.env
+
+vars:
+  BIN_DIR: tmp
+  BIN: '{{.BIN_DIR}}/server.exe'
+  AIR_VERSION: v1.67.5
+
+tasks:
+  dev:
+    desc: Jalankan backend dengan hot reload (Air)
+    cmds:
+      - go run github.com/air-verse/air@{{.AIR_VERSION}} -c .air.toml
+
+  run:
+    desc: Jalankan backend tanpa hot reload
+    cmds:
+      - go run ./cmd/server
+
+  build:
+    desc: Build binary backend ke tmp/server.exe
+    cmds:
+      - go build -trimpath -ldflags="-s -w" -o {{.BIN}} ./cmd/server
+    sources:
+      - ./**/*.go
+      - go.mod
+      - go.sum
+    generates:
+      - '{{.BIN}}'
+
+  start:
+    desc: Jalankan binary hasil build
+    deps: [build]
+    cmds:
+      - '{{.BIN}}'
+
+  test:
+    desc: Jalankan seluruh test Go
+    cmds:
+      - go test ./...
+
+  tidy:
+    desc: Rapikan go.mod dan go.sum
+    cmds:
+      - go mod tidy
+
+  fmt:
+    desc: Format seluruh kode Go
+    cmds:
+      - gofmt -w .
+
+  vet:
+    desc: Analisis statis kode Go
+    cmds:
+      - go vet ./...

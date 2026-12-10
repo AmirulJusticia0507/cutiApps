@@ -1,0 +1,15 @@
+meta {
+  name: Daftar Jenis Cuti
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/jenis-cuti
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
