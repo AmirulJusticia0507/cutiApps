@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { LampiranButton } from '@/components/LampiranButton';
+import { CalendarDatePicker } from '@/components/CalendarDatePicker';
 import { Modal } from '@/components/Modal';
 import { StatusBadge } from '@/components/StatusBadge';
 import { api, type Cuti, type CutiList, type JenisCuti, type Pegawai, type RingkasanKuota } from '@/lib/api';
@@ -424,29 +425,28 @@ export default function PengajuanPage() {
 
           {/* Tanggal */}
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm font-medium text-slate-700">
-              Tanggal Awal
-              <input
-                type="date"
-                value={form.tanggal_awal}
-                max={form.tanggal_akhir || undefined}
-                onChange={(e) => setForm((f) => ({ ...f, tanggal_awal: e.target.value }))}
-                required
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
-              />
-            </label>
-            <label className="block text-sm font-medium text-slate-700">
-              Tanggal Akhir
-              <input
-                type="date"
-                value={form.tanggal_akhir}
-                min={form.tanggal_awal || undefined}
-                onChange={(e) => setForm((f) => ({ ...f, tanggal_akhir: e.target.value }))}
-                required
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
-              />
-            </label>
+            <CalendarDatePicker
+              label="Tanggal Awal"
+              value={form.tanggal_awal}
+              max={form.tanggal_akhir || undefined}
+              onChange={(tanggal_awal) => setForm((f) => ({ ...f, tanggal_awal }))}
+            />
+            <CalendarDatePicker
+              label="Tanggal Akhir"
+              value={form.tanggal_akhir}
+              min={form.tanggal_awal || undefined}
+              onChange={(tanggal_akhir) => setForm((f) => ({ ...f, tanggal_akhir }))}
+            />
           </div>
+
+          {bentrok && (
+            <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+              Tanggal bertabrakan dengan pengajuan {bentrok.jenis_cuti?.nama ?? 'cuti'} yang berstatus{' '}
+              <strong>{STATUS_LABEL[bentrok.status] ?? 'tidak diketahui'}</strong> pada{' '}
+              {formatTanggal(bentrok.tanggal_awal)} sampai {formatTanggal(bentrok.tanggal_akhir)}.
+              Pilih tanggal lain untuk melanjutkan.
+            </div>
+          )}
 
           <div className="flex items-center justify-between rounded-lg bg-sky-50 px-4 py-3">
             <span className="text-sm font-medium text-sky-800">Jumlah hari cuti</span>

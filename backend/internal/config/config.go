@@ -74,6 +74,15 @@ func (c Config) Validate() error {
 // DSN menghasilkan connection string PostgreSQL.
 func (c Config) DSN() string {
 	if c.DatabaseURL != "" {
+		dbURL, err := url.Parse(c.DatabaseURL)
+		if err == nil {
+			// lib/pq's binary parameter mode avoids separate unnamed-prepare round trips
+			// that transaction poolers such as Neon can route to different connections.
+			query := dbURL.Query()
+			query.Set("binary_parameters", "yes")
+			dbURL.RawQuery = query.Encode()
+			return dbURL.String()
+		}
 		return c.DatabaseURL
 	}
 	return fmt.Sprintf(

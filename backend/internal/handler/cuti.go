@@ -77,6 +77,7 @@ func (h *CutiHandler) List(c *gin.Context) {
 
 	data, total, err := h.repo.List(c.Request.Context(), f)
 	if err != nil {
+		log.Printf("gagal mengambil daftar cuti: %v", err)
 		httpx.Error(c, http.StatusInternalServerError, "gagal mengambil data cuti")
 		return
 	}

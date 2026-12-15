@@ -8,6 +8,13 @@ import { notify } from '@/lib/notify';
 
 type Captcha = { question: string; token: string };
 
+function localWhatsAppSuffix(value: string) {
+  let digits = value.replace(/\D/g, '');
+  if (digits.startsWith('628')) digits = digits.slice(3);
+  else if (digits.startsWith('08')) digits = digits.slice(2);
+  return digits.slice(0, 13);
+}
+
 export default function LoginPage() {
   const { login } = useAuth();
   const router = useRouter();
@@ -93,11 +100,11 @@ export default function LoginPage() {
               )}
               <input
                 value={nomorWA}
-                onChange={(e) => setNomorWA(pakaiKodeNegara ? e.target.value.replace(/[^\d+]/g, '').slice(0, 17) : e.target.value.replace(/\D/g, '').slice(0, 13))}
+                onChange={(e) => setNomorWA(pakaiKodeNegara ? e.target.value.replace(/[^\d+]/g, '').slice(0, 17) : localWhatsAppSuffix(e.target.value))}
                 required
                 inputMode="tel"
                 autoComplete="username"
-                placeholder={pakaiKodeNegara ? 'Contoh: +62 812-3456-7890' : 'Masukkan nomor setelah 08'}
+                placeholder={pakaiKodeNegara ? 'Contoh: +62 812-3456-7890' : 'Isi setelah 08 atau tempel nomor lengkap'}
                 className="min-w-0 flex-1 px-3 py-2.5 text-slate-900 outline-none"
               />
             </div>

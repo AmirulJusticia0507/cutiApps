@@ -333,7 +333,7 @@ erDiagram
 
 ## 📡 Dokumentasi API
 
-Base URL: `http://localhost:8080/api`
+Base URL: `http://localhost:18082/api`
 
 Autentikasi: sertakan header `Authorization: Bearer <token>` untuk seluruh endpoint terproteksi.
 
@@ -637,7 +637,7 @@ docker compose ps               # status service
 ### Backend (`.env`)
 
 ```env
-APP_PORT=8080
+APP_PORT=18082
 DATABASE_URL=
 INITIAL_PASSWORD=<password-sementara-minimal-8-karakter>
 DB_HOST=localhost
@@ -656,7 +656,7 @@ MAX_UPLOAD_MB=2
 ### Frontend (`.env.local`)
 
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:8080/api
+NEXT_PUBLIC_API_URL=http://localhost:18082/api
 ```
 
 ---
