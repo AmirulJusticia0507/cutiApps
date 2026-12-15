@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 // Config menampung seluruh konfigurasi aplikasi dari environment variable.
 type Config struct {
 	AppPort        string
+	DatabaseURL    string
 	DBHost         string
 	DBPort         string
 	DBUser         string
@@ -28,6 +30,7 @@ type Config struct {
 func Load() Config {
 	return Config{
 		AppPort:        env("APP_PORT", "8080"),
+		DatabaseURL:    os.Getenv("DATABASE_URL"),
 		DBHost:         env("DB_HOST", "localhost"),
 		DBPort:         env("DB_PORT", "5432"),
 		DBUser:         env("DB_USER", "postgres"),
@@ -47,8 +50,14 @@ func (c Config) Validate() error {
 	if len(c.JWTSecret) < 32 || c.JWTSecret == "super-secret-key-change-me" {
 		return errors.New("JWT_SECRET wajib diisi dengan nilai acak minimal 32 karakter")
 	}
-	if c.DBPassword == "" || c.DBPassword == "postgres" {
+	if c.DatabaseURL == "" && (c.DBPassword == "" || c.DBPassword == "postgres") {
 		return errors.New("DB_PASSWORD wajib diisi dan tidak boleh memakai nilai bawaan")
+	}
+	if c.DatabaseURL != "" {
+		u, err := url.Parse(c.DatabaseURL)
+		if err != nil || u.Scheme != "postgres" && u.Scheme != "postgresql" || u.Host == "" || u.Path == "/" {
+			return errors.New("DATABASE_URL harus berupa URL PostgreSQL yang valid")
+		}
 	}
 	if c.JWTExpireHours < 1 || c.JWTExpireHours > 24 {
 		return errors.New("JWT_EXPIRE_HOURS harus antara 1 dan 24")
@@ -64,6 +73,9 @@ func (c Config) Validate() error {
 
 // DSN menghasilkan connection string PostgreSQL.
 func (c Config) DSN() string {
+	if c.DatabaseURL != "" {
+		return c.DatabaseURL
+	}
 	return fmt.Sprintf(
 		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
 		c.DBHost, c.DBPort, c.DBUser, c.DBPassword, c.DBName, c.DBSSLMode,

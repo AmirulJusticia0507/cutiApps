@@ -3,6 +3,7 @@ name: cutiapps
 services:
   # ─────────────────────────────── Database ───────────────────────────────
   db:
+    profiles: [local-db]
     image: postgres:16-alpine
     container_name: cutiapps_db
     restart: unless-stopped
@@ -24,6 +25,7 @@ services:
   # ─────────────────────────────── Migration ──────────────────────────────
   # Menjalankan seluruh file SQL di ./backend/migrations (golang-migrate)
   migrate:
+    profiles: [local-db]
     image: migrate/migrate:v4.17.0
     container_name: cutiapps_migrate
     depends_on:
@@ -42,6 +44,7 @@ services:
   # ─────────────────────────────── Seeder ─────────────────────────────────
   # Mengisi data referensi OPD, jenis cuti, pegawai, dan kuota cuti
   seeder:
+    profiles: [local-db]
     image: postgres:16-alpine
     container_name: cutiapps_seeder
     depends_on:
@@ -65,6 +68,14 @@ services:
       - "/seeders/001_seed.sql"
     restart: "no"
 
+  migrate-cloud:
+    image: migrate/migrate:v4.17.0
+    profiles: [cloud-db]
+    volumes:
+      - ./backend/migrations:/migrations:ro
+    command: ["-path", "/migrations", "-database", "${DATABASE_URL:?DATABASE_URL wajib diisi untuk cloud-db}", "up"]
+    restart: "no"
+
   # ─────────────────────────── Dokumentasi API ────────────────────────────
   # Swagger UI menyajikan ./backend/docs/openapi.yaml
   swagger:
@@ -84,15 +95,13 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: cutiapps_backend
-    depends_on:
-      seeder:
-        condition: service_completed_successfully
     environment:
       APP_PORT: "8080"
-      DB_HOST: db
-      DB_PORT: "5432"
+      DATABASE_URL: ${DATABASE_URL:-}
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-5432}
       DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi}
+      DB_PASSWORD: ${DB_PASSWORD:-}
       DB_NAME: ${DB_NAME:-cutiapps}
       DB_SSLMODE: ${DB_SSLMODE:-disable}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi}

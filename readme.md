@@ -545,6 +545,8 @@ Seeder juga dijalankan otomatis oleh service `seeder` pada `docker compose up`.
 
 ### 1) Backend
 
+Untuk PostgreSQL terkelola seperti Neon, set `DATABASE_URL` di `.env` root repo. URL ini dipakai langsung oleh backend, termasuk opsi TLS (`sslmode=require`). Jangan commit `.env`. Migrasikan skema dengan `docker compose --profile cloud-db run --rm migrate-cloud`; seeder demo tidak dijalankan otomatis pada database cloud. Jika ingin data demo, jalankan `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/seeders/001_seed.sql` secara sadar. Untuk database lokal, kosongkan `DATABASE_URL` dan gunakan `docker compose --profile local-db up -d`.
+
 **Dengan Go-Task (disarankan):**
 
 ```bash
@@ -567,6 +569,7 @@ go run ./cmd/server
 ```
 
 Sesuaikan environment (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`, dst.) bila tidak memakai nilai default.
+Atau isi `DATABASE_URL=postgresql://...` untuk koneksi managed PostgreSQL; nilai ini mengesampingkan konfigurasi `DB_*`.
 
 Backend berjalan di `http://localhost:8080`.
 
@@ -587,7 +590,7 @@ Frontend berjalan di `http://localhost:3000`.
 
 ### Struktur `docker-compose.yml`
 
-Service: `db` (PostgreSQL), `migrate` (golang-migrate), `seeder` (psql), `swagger` (Swagger UI), `backend` (Go), `frontend` (Next.js).
+Service: `db` (PostgreSQL lokal, profil `local-db`), `migrate` dan `seeder` (profil `local-db`), `migrate-cloud` (profil `cloud-db`), `swagger` (Swagger UI), `backend` (Go), `frontend` (Next.js).
 
 Seluruh service hanya di-bind ke `127.0.0.1`. Database dapat diakses dari host pada `localhost:5433` (port host diatur `DB_PORT`, dipilih 5433 agar tidak bentrok dengan PostgreSQL lokal di 5432).
 
@@ -642,6 +645,7 @@ docker compose ps               # status service
 
 ```env
 APP_PORT=8080
+DATABASE_URL=
 DB_HOST=localhost
 DB_PORT=5432
 DB_USER=postgres
