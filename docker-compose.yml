@@ -71,9 +71,12 @@ services:
   migrate-cloud:
     image: migrate/migrate:v4.17.0
     profiles: [cloud-db]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
     volumes:
       - ./backend/migrations:/migrations:ro
-    command: ["-path", "/migrations", "-database", "${DATABASE_URL:?DATABASE_URL wajib diisi untuk cloud-db}", "up"]
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["exec migrate -path /migrations -database \"$DATABASE_URL\" up"]
     restart: "no"
 
   # ─────────────────────────── Dokumentasi API ────────────────────────────
