@@ -12,6 +12,7 @@ export default function LoginPage() {
   const { login } = useAuth();
   const router = useRouter();
   const [nomorWA, setNomorWA] = useState('');
+  const [pakaiKodeNegara, setPakaiKodeNegara] = useState(false);
   const [password, setPassword] = useState('');
   const [captcha, setCaptcha] = useState<Captcha | null>(null);
   const [captchaAnswer, setCaptchaAnswer] = useState('');
@@ -39,7 +40,8 @@ export default function LoginPage() {
     }
     setLoading(true);
     try {
-      await login(nomorWA.trim(), password, captcha.token, Number(captchaAnswer));
+      const nomorLogin = pakaiKodeNegara ? nomorWA.trim() : `08${nomorWA}`;
+      await login(nomorLogin, password, captcha.token, Number(captchaAnswer));
       router.replace('/dashboard');
     } catch (err) {
       notify('error', 'Gagal masuk', err instanceof Error ? err.message : 'Periksa nomor WA dan password.');
@@ -85,15 +87,27 @@ export default function LoginPage() {
 
           <label className="mt-6 block text-sm font-medium text-slate-700">
             Nomor WhatsApp
-            <input
-              value={nomorWA}
-              onChange={(e) => setNomorWA(e.target.value)}
-              required
-              inputMode="tel"
-              autoComplete="username"
-              placeholder="Contoh: +62 812-3456-7890"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
-            />
+            <div className="mt-1 flex overflow-hidden rounded-lg border border-slate-300 focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-200">
+              {!pakaiKodeNegara && (
+                <span className="flex items-center border-r border-slate-300 bg-slate-100 px-3 font-mono text-slate-700" aria-label="Awalan nomor">08</span>
+              )}
+              <input
+                value={nomorWA}
+                onChange={(e) => setNomorWA(pakaiKodeNegara ? e.target.value.replace(/[^\d+]/g, '').slice(0, 17) : e.target.value.replace(/\D/g, '').slice(0, 13))}
+                required
+                inputMode="tel"
+                autoComplete="username"
+                placeholder={pakaiKodeNegara ? 'Contoh: +62 812-3456-7890' : 'Masukkan nomor setelah 08'}
+                className="min-w-0 flex-1 px-3 py-2.5 text-slate-900 outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => { setPakaiKodeNegara((v) => !v); setNomorWA(''); }}
+              className="mt-1 text-xs font-medium text-sky-700 hover:underline"
+            >
+              {pakaiKodeNegara ? 'Gunakan format 08' : 'Pakai kode negara +62'}
+            </button>
           </label>
 
           <label className="mt-4 block text-sm font-medium text-slate-700">
