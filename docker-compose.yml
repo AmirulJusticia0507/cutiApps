@@ -52,6 +52,7 @@ services:
         condition: service_completed_successfully
     environment:
       PGPASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi}
+      INITIAL_PASSWORD: ${INITIAL_PASSWORD:?INITIAL_PASSWORD wajib diisi}
     volumes:
       - ./backend/seeders:/seeders:ro
     command:
@@ -66,17 +67,8 @@ services:
       - "ON_ERROR_STOP=1"
       - "-f"
       - "/seeders/001_seed.sql"
-    restart: "no"
-
-  migrate-cloud:
-    image: migrate/migrate:v4.17.0
-    profiles: [cloud-db]
-    environment:
-      DATABASE_URL: ${DATABASE_URL:-}
-    volumes:
-      - ./backend/migrations:/migrations:ro
-    entrypoint: ["/bin/sh", "-c"]
-    command: ["exec migrate -path /migrations -database \"$DATABASE_URL\" up"]
+      - "-f"
+      - "/seeders/002_seed_whatsapp.sql"
     restart: "no"
 
   # ─────────────────────────── Dokumentasi API ────────────────────────────

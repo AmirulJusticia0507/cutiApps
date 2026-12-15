@@ -16,7 +16,7 @@ import {
 type AuthContextValue = {
   user: User | null;
   loading: boolean;
-  login: (nip: string, password: string, captchaToken: string, captchaAnswer: number) => Promise<User>;
+  login: (nomorWA: string, password: string, captchaToken: string, captchaAnswer: number) => Promise<User>;
   logout: () => void;
   refresh: () => Promise<User | null>;
 };
@@ -49,10 +49,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refresh().finally(() => setLoading(false));
   }, [refresh]);
 
-  const login = useCallback(async (nip: string, password: string, captchaToken: string, captchaAnswer: number) => {
+  const login = useCallback(async (nomorWA: string, password: string, captchaToken: string, captchaAnswer: number) => {
     const res = await api<{ token: string; user: User }>('/auth/login', {
       method: 'POST',
-      body: { nip, password, captcha_token: captchaToken, captcha_answer: captchaAnswer },
+      body: { nomor_wa: nomorWA, password, captcha_token: captchaToken, captcha_answer: captchaAnswer },
     });
     setSession(res.token, res.user);
     setUser(res.user);

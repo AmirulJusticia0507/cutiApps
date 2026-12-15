@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { api, type PasswordHistory } from '@/lib/api';
 import { AKSI_PASSWORD_LABEL, formatWaktu } from '@/lib/format';
+import { notify } from '@/lib/notify';
 
 export function PasswordHistoryModal({
   open,
@@ -15,20 +16,18 @@ export function PasswordHistoryModal({
 }) {
   const [list, setList] = useState<PasswordHistory[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
 
     setLoading(true);
-    setError('');
     api<PasswordHistory[]>('/auth/password/history')
       .then((rows) => {
         if (!cancelled) setList(rows);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Gagal memuat riwayat password');
+        if (!cancelled) notify('error', 'Gagal memuat riwayat password', err instanceof Error ? err.message : 'Silakan coba lagi.');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -48,10 +47,6 @@ export function PasswordHistoryModal({
 
       {loading ? (
         <p className="py-6 text-center text-sm text-slate-400">Memuat riwayat…</p>
-      ) : error ? (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-          {error}
-        </div>
       ) : list.length === 0 ? (
         <p className="py-6 text-center text-sm text-slate-400">Belum ada riwayat perubahan password.</p>
       ) : (

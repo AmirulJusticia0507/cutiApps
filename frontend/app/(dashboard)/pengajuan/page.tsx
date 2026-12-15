@@ -5,9 +5,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LampiranButton } from '@/components/LampiranButton';
 import { Modal } from '@/components/Modal';
 import { StatusBadge } from '@/components/StatusBadge';
-import { api, type Cuti, type CutiList, type JenisCuti, type Pegawai } from '@/lib/api';
+import { api, type Cuti, type CutiList, type JenisCuti, type Pegawai, type RingkasanKuota } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatTanggal, hitungHari, opdLabel, ROLE_ADMIN, STATUS_LABEL, todayISO } from '@/lib/format';
+import { confirmAction, notify } from '@/lib/notify';
 
 type FormState = {
   pegawai_id: string;
@@ -39,10 +40,10 @@ export default function PengajuanPage() {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [editing, setEditing] = useState<Cuti | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [sisaKuota, setSisaKuota] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const notifiedConflictID = useRef<number | null>(null);
 
   const loadList = useCallback(async () => {
     const res = await api<CutiList>('/cuti?limit=50');
@@ -80,23 +81,50 @@ export default function PengajuanPage() {
     [form.tanggal_awal, form.tanggal_akhir, selectedJenis],
   );
 
-  const sisaKuota = useMemo(() => {
-    if (!selectedJenis) return null;
-    if (!selectedJenis.potong_kuota) return -1;
-    if (isAdmin && form.pegawai_id) {
-      const p = pegawaiList.find((x) => String(x.id) === form.pegawai_id);
-      return p?.sisa_kuota_ct ?? 0;
+  const targetPegawaiID = isAdmin ? form.pegawai_id : user ? String(user.id) : '';
+
+  useEffect(() => {
+    if (!selectedJenis) {
+      setSisaKuota(null);
+      return;
     }
-    return user?.sisa_kuota_ct ?? 0;
-  }, [selectedJenis, isAdmin, form.pegawai_id, pegawaiList, user]);
+    if (!selectedJenis.potong_kuota) {
+      setSisaKuota(-1);
+      return;
+    }
+    if (!targetPegawaiID) {
+      setSisaKuota(null);
+      return;
+    }
+    if (!form.tanggal_awal) {
+      setSisaKuota(null);
+      return;
+    }
+
+    let cancelled = false;
+    setSisaKuota(null);
+    const query = new URLSearchParams({
+      jenis_cuti: selectedJenis.kode,
+      tahun: form.tanggal_awal.slice(0, 4),
+    });
+    if (isAdmin) query.set('pegawai_id', targetPegawaiID);
+    api<RingkasanKuota>(`/kuota/transaksi?${query.toString()}`)
+      .then((summary) => {
+        if (!cancelled) setSisaKuota(summary.sisa);
+      })
+      .catch((err) => {
+        if (!cancelled) notify('error', 'Gagal memuat kuota', err instanceof Error ? err.message : 'Silakan coba lagi.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedJenis, targetPegawaiID, isAdmin, form.tanggal_awal]);
 
   const kuotaTidakCukup =
     selectedJenis?.potong_kuota && sisaKuota !== null && sisaKuota >= 0 && jumlahHari > sisaKuota;
 
   // Peringatan dini bentrok tanggal. Backend tetap menjadi validator utama
   // karena daftar di halaman ini hanya memuat sebagian data terbaru.
-  const targetPegawaiID = isAdmin ? form.pegawai_id : user ? String(user.id) : '';
-
   const bentrok = useMemo(() => {
     if (!list || !targetPegawaiID || !form.tanggal_awal || !form.tanggal_akhir) return null;
     const pegawaiID = Number(targetPegawaiID);
@@ -112,10 +140,23 @@ export default function PengajuanPage() {
     );
   }, [list, targetPegawaiID, form.tanggal_awal, form.tanggal_akhir, editing?.id]);
 
+  useEffect(() => {
+    if (!bentrok || !formOpen) {
+      notifiedConflictID.current = null;
+      return;
+    }
+    if (notifiedConflictID.current === bentrok.id) return;
+    notifiedConflictID.current = bentrok.id;
+    notify(
+      'warning',
+      'Tanggal cuti bentrok',
+      `Sudah ada pengajuan ${bentrok.jenis_cuti?.nama ?? 'cuti'} dari ${formatTanggal(bentrok.tanggal_awal)} sampai ${formatTanggal(bentrok.tanggal_akhir)} (${STATUS_LABEL[bentrok.status] ?? 'status tidak diketahui'}). Pilih tanggal lain.`,
+    );
+  }, [bentrok, formOpen]);
+
   function openCreate() {
     setEditing(null);
     setForm(emptyForm);
-    setError('');
     setFormOpen(true);
   }
 
@@ -129,29 +170,31 @@ export default function PengajuanPage() {
       alasan: c.alasan,
       lampiran: null,
     });
-    setError('');
     setFormOpen(true);
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
-    setSuccess('');
-
     if (jumlahHari <= 0) {
-      setError('Tanggal akhir tidak boleh sebelum tanggal awal.');
+      notify('error', 'Rentang tanggal tidak valid', 'Tanggal akhir tidak boleh sebelum tanggal awal.');
       return;
     }
     if (selectedJenis?.wajib_lampiran && !form.lampiran && !editing?.lampiran_url) {
-      setError(`Lampiran PDF wajib untuk ${selectedJenis.nama}.`);
+      notify('error', 'Lampiran wajib', `Lampiran PDF wajib untuk ${selectedJenis.nama}.`);
+      return;
+    }
+    if (selectedJenis?.potong_kuota && sisaKuota === null) {
+      notify('warning', 'Kuota belum tersedia', 'Tunggu sampai informasi sisa kuota berhasil dimuat.');
       return;
     }
     if (kuotaTidakCukup) {
-      setError(`Sisa kuota tidak mencukupi (${sisaKuota} hari, diminta ${jumlahHari} hari).`);
+      notify('error', `${selectedJenis?.nama ?? 'Kuota cuti'} tidak mencukupi`, `Sisa kuota ${sisaKuota} hari, sedangkan pengajuan ini ${jumlahHari} hari. Kuota tahunan: ${selectedJenis?.kuota_tahunan ?? 0} hari.`);
       return;
     }
     if (bentrok) {
-      setError(
+      notify(
+        'error',
+        'Tanggal cuti bentrok',
         `Tanggal bentrok dengan pengajuan ${bentrok.jenis_cuti?.nama ?? 'cuti'} ` +
           `(${formatTanggal(bentrok.tanggal_awal)} – ${formatTanggal(bentrok.tanggal_akhir)}).`,
       );
@@ -170,29 +213,29 @@ export default function PengajuanPage() {
 
       if (editing) {
         await api(`/cuti/${editing.id}`, { method: 'PUT', body: fd });
-        setSuccess('Pengajuan cuti berhasil diperbarui.');
+        await notify('success', 'Berhasil', 'Pengajuan cuti berhasil diperbarui.');
       } else {
         await api('/cuti', { method: 'POST', body: fd });
-        setSuccess('Pengajuan cuti berhasil dikirim.');
+        await notify('success', 'Pengajuan terkirim', 'Pengajuan cuti berhasil dikirim untuk verifikasi.');
       }
       setFormOpen(false);
       setForm(emptyForm);
       await Promise.all([loadList(), refresh()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan pengajuan');
+      notify('error', 'Gagal menyimpan pengajuan', err instanceof Error ? err.message : 'Silakan coba lagi.');
     } finally {
       setSubmitting(false);
     }
   }
 
   async function onDelete(c: Cuti) {
-    if (!confirm(`Hapus pengajuan ${c.jenis_cuti?.nama} tanggal ${formatTanggal(c.tanggal_awal)}?`)) return;
+    if (!(await confirmAction('Hapus pengajuan?', `${c.jenis_cuti?.nama} tanggal ${formatTanggal(c.tanggal_awal)} akan dihapus.`, 'Ya, hapus'))) return;
     try {
       await api(`/cuti/${c.id}`, { method: 'DELETE' });
-      setSuccess('Pengajuan berhasil dihapus.');
+      await notify('success', 'Berhasil', 'Pengajuan berhasil dihapus.');
       await Promise.all([loadList(), refresh()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus pengajuan');
+      notify('error', 'Gagal menghapus pengajuan', err instanceof Error ? err.message : 'Silakan coba lagi.');
     }
   }
 
@@ -213,16 +256,6 @@ export default function PengajuanPage() {
         </button>
       </div>
 
-      {success && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          {success}
-        </div>
-      )}
-      {error && !formOpen && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {error}
-        </div>
-      )}
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
@@ -256,7 +289,7 @@ export default function PengajuanPage() {
                   <tr key={c.id} className="hover:bg-slate-50/60">
                     <td className="px-4 py-3">
                       <div className="font-medium text-slate-800">{c.nama_pegawai}</div>
-                      <div className="text-xs text-slate-500">{c.nip}</div>
+                      <div className="text-xs text-slate-500">{c.nomor_wa}</div>
                     </td>
                     <td className="px-4 py-3">
                       <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
@@ -311,11 +344,6 @@ export default function PengajuanPage() {
         onClose={() => setFormOpen(false)}
       >
         <form onSubmit={onSubmit} className="space-y-4">
-          {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {error}
-            </div>
-          )}
 
           {/* OPD & Pegawai */}
           <div className="grid gap-4 sm:grid-cols-2">
@@ -341,13 +369,13 @@ export default function PengajuanPage() {
                   <option value="">Pilih pegawai…</option>
                   {pegawaiList.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.nama} — {p.nip}
+                      {p.nama} — {p.nomor_wa}
                     </option>
                   ))}
                 </select>
               ) : (
                 <input
-                  value={`${user?.nama} — ${user?.nip}`}
+                  value={`${user?.nama} — ${user?.nomor_wa}`}
                   disabled
                   className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-slate-600"
                 />
@@ -420,14 +448,6 @@ export default function PengajuanPage() {
             </label>
           </div>
 
-          {bentrok && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              ⚠️ Tanggal bentrok dengan pengajuan {bentrok.jenis_cuti?.nama ?? 'cuti'} tanggal{' '}
-              {formatTanggal(bentrok.tanggal_awal)} – {formatTanggal(bentrok.tanggal_akhir)} (
-              {STATUS_LABEL[bentrok.status] ?? 'status tidak diketahui'}). Silakan pilih tanggal lain.
-            </div>
-          )}
-
           <div className="flex items-center justify-between rounded-lg bg-sky-50 px-4 py-3">
             <span className="text-sm font-medium text-sky-800">Jumlah hari cuti</span>
             <span className="text-lg font-bold text-sky-700">{jumlahHari} hari</span>
@@ -455,11 +475,10 @@ export default function PengajuanPage() {
                 onChange={(e) => {
                   const file = e.target.files?.[0] ?? null;
                   if (file && file.size > 2 * 1024 * 1024) {
-                    setError('Ukuran lampiran maksimal 2 MB.');
+                    notify('error', 'Ukuran lampiran terlalu besar', 'Maksimal ukuran lampiran adalah 2 MB.');
                     e.target.value = '';
                     return;
                   }
-                  setError('');
                   setForm((f) => ({ ...f, lampiran: file }));
                 }}
                 className="mt-1 w-full cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-medium"
@@ -480,7 +499,7 @@ export default function PengajuanPage() {
             </button>
             <button
               type="submit"
-              disabled={submitting || kuotaTidakCukup || !!bentrok}
+              disabled={submitting || !!bentrok}
               className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? 'Menyimpan…' : editing ? 'Simpan Perubahan' : 'Kirim Pengajuan'}

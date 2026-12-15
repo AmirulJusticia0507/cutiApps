@@ -7,6 +7,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { api, type CutiList, type JenisCuti, type Pegawai, type RingkasanKuota } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatTanggal, formatWaktu, opdSingkatan, ROLE_ADMIN } from '@/lib/format';
+import { notify } from '@/lib/notify';
 
 export default function LaporanPage() {
   const { user } = useAuth();
@@ -18,7 +19,6 @@ export default function LaporanPage() {
   const [loading, setLoading] = useState(true);
   const [ringkasanKuota, setRingkasanKuota] = useState<RingkasanKuota | null>(null);
   const [kuotaLoading, setKuotaLoading] = useState(false);
-  const [kuotaError, setKuotaError] = useState('');
   const [kuotaYear, setKuotaYear] = useState<number | null>(null);
 
   const [tanggalAwal, setTanggalAwal] = useState('');
@@ -67,14 +67,12 @@ export default function LaporanPage() {
     if (!selectedPegawaiId || !kuotaYear) {
       setRingkasanKuota(null);
       setKuotaLoading(false);
-      setKuotaError('');
       return;
     }
 
     let active = true;
     async function loadCutiTahunan() {
       setKuotaLoading(true);
-      setKuotaError('');
       const params = new URLSearchParams({
         pegawai_id: String(selectedPegawaiId),
         jenis_cuti: 'CT',
@@ -85,7 +83,7 @@ export default function LaporanPage() {
         if (active) setRingkasanKuota(data);
       } catch (err) {
         if (active) {
-          setKuotaError(err instanceof Error ? err.message : 'Gagal memuat rincian kuota');
+          notify('error', 'Gagal memuat rincian kuota', err instanceof Error ? err.message : 'Silakan coba lagi.');
         }
       } finally {
         if (active) setKuotaLoading(false);
@@ -204,7 +202,7 @@ export default function LaporanPage() {
           <table className="w-full min-w-[900px] text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-4 py-3">NIP</th>
+                <th className="px-4 py-3">Nomor WhatsApp</th>
                 <th className="px-4 py-3">Nama</th>
                 <th className="px-4 py-3">OPD</th>
                 <th className="px-4 py-3">Jenis</th>
@@ -228,7 +226,7 @@ export default function LaporanPage() {
               ) : (
                 list.data.map((c) => (
                   <tr key={c.id} className="hover:bg-slate-50/60">
-                    <td className="px-4 py-3 font-mono text-xs text-slate-600">{c.nip}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-slate-600">{c.nomor_wa}</td>
                     <td className="px-4 py-3 font-medium text-slate-800">{c.nama_pegawai}</td>
                     <td className="px-4 py-3 text-slate-600" title={c.opd?.nama}>
                       {opdSingkatan(c.opd)}
@@ -291,9 +289,6 @@ export default function LaporanPage() {
               </div>
             </div>
 
-            {kuotaError && (
-              <p role="alert" className="text-sm text-rose-600">{kuotaError}</p>
-            )}
             <div className="overflow-x-auto rounded-lg border border-slate-200">
               <table className="w-full min-w-[700px] text-sm">
                 <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

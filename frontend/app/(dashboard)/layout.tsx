@@ -129,7 +129,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <div className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
                 <div className="border-b border-slate-100 px-4 py-3">
                   <p className="text-sm font-semibold text-slate-800">{user.nama}</p>
-                  <p className="text-xs text-slate-500">NIP: {user.nip}</p>
+                  <p className="text-xs text-slate-500">WA: {user.nomor_wa}</p>
                   <p className="text-xs text-slate-500">{opdLabel(user.opd)}</p>
                   <p className="mt-1 text-xs font-medium text-sky-600">
                     Sisa kuota CT: {user.sisa_kuota_ct} hari

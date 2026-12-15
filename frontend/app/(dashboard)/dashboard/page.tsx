@@ -7,6 +7,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { api, type CutiList, type User } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatTanggal, ROLE_ADMIN } from '@/lib/format';
+import { notify } from '@/lib/notify';
 
 export default function DashboardPage() {
   const { user, refresh } = useAuth();
@@ -36,7 +37,10 @@ export default function DashboardPage() {
       if (fresh) setMe(fresh);
       setLoading(false);
     }
-    load().catch(() => setLoading(false));
+    load().catch((err) => {
+      setLoading(false);
+      notify('error', 'Gagal memuat dashboard', err instanceof Error ? err.message : 'Silakan muat ulang halaman.');
+    });
   }, [refresh]);
 
   const isAdmin = me?.role === ROLE_ADMIN;

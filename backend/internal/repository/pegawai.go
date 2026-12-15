@@ -12,7 +12,7 @@ type PegawaiRepo struct{ db *sql.DB }
 func NewPegawaiRepo(db *sql.DB) *PegawaiRepo { return &PegawaiRepo{db: db} }
 
 const pegawaiSelect = `
-SELECT p.id, p.nip, p.nama, p.opd_id, p.role, p.password_hash, p.aktif,
+SELECT p.id, COALESCE(p.nip, ''), COALESCE(p.nomor_wa, ''), p.nama, p.opd_id, p.role, p.password_hash, p.aktif,
        o.id, o.kode, o.nama,
        COALESCE(kc.kuota - kc.terpakai, 0) AS sisa_ct
 FROM pegawai p
@@ -28,7 +28,7 @@ func scanPegawai(sc interface{ Scan(...any) error }) (model.Pegawai, error) {
 	var p model.Pegawai
 	var o model.OPD
 	err := sc.Scan(
-		&p.ID, &p.NIP, &p.Nama, &p.OPDID, &p.Role, &p.PasswordHash, &p.Aktif,
+		&p.ID, &p.NIP, &p.NomorWA, &p.Nama, &p.OPDID, &p.Role, &p.PasswordHash, &p.Aktif,
 		&o.ID, &o.Kode, &o.Nama, &p.SisaKuotaCT,
 	)
 	if err != nil {
@@ -47,6 +47,15 @@ func (r *PegawaiRepo) FindByNIP(ctx context.Context, nip string) (*model.Pegawai
 	return &p, nil
 }
 
+func (r *PegawaiRepo) FindByNomorWA(ctx context.Context, nomorWA string) (*model.Pegawai, error) {
+	row := r.db.QueryRowContext(ctx, pegawaiSelect+` WHERE p.nomor_wa = $1`, nomorWA)
+	p, err := scanPegawai(row)
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
 func (r *PegawaiRepo) FindByID(ctx context.Context, id int) (*model.Pegawai, error) {
 	row := r.db.QueryRowContext(ctx, pegawaiSelect+` WHERE p.id = $1`, id)
 	p, err := scanPegawai(row)
@@ -57,10 +66,10 @@ func (r *PegawaiRepo) FindByID(ctx context.Context, id int) (*model.Pegawai, err
 }
 
 func (r *PegawaiRepo) List(ctx context.Context, opdID int, q string) ([]model.Pegawai, error) {
-	query := pegawaiSelect + ` WHERE p.opd_id = $1`
+	query := pegawaiSelect + ` WHERE p.opd_id = $1 AND p.nomor_wa IS NOT NULL`
 	args := []any{opdID}
 	if q != "" {
-		query += ` AND (p.nama ILIKE $2 OR p.nip ILIKE $2)`
+		query += ` AND (p.nama ILIKE $2 OR COALESCE(p.nomor_wa, p.nip, '') ILIKE $2)`
 		args = append(args, "%"+q+"%")
 	}
 	query += ` ORDER BY p.nama`
@@ -85,9 +94,9 @@ func (r *PegawaiRepo) List(ctx context.Context, opdID int, q string) ([]model.Pe
 func (r *PegawaiRepo) Create(ctx context.Context, p model.Pegawai) (model.Pegawai, error) {
 	var id int
 	err := r.db.QueryRowContext(ctx,
-		`INSERT INTO pegawai (nip, nama, opd_id, role, password_hash, aktif)
-		 VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-		p.NIP, p.Nama, p.OPDID, p.Role, p.PasswordHash, p.Aktif,
+		`INSERT INTO pegawai (nomor_wa, nama, opd_id, role, password_hash, aktif)
+		 VALUES (NULLIF($1,''), $2,$3,$4,$5,$6) RETURNING id`,
+		p.NomorWA, p.Nama, p.OPDID, p.Role, p.PasswordHash, p.Aktif,
 	).Scan(&id)
 	if err != nil {
 		return model.Pegawai{}, err
@@ -108,9 +117,9 @@ func (r *PegawaiRepo) Create(ctx context.Context, p model.Pegawai) (model.Pegawa
 
 func (r *PegawaiRepo) Update(ctx context.Context, id int, p model.Pegawai) (model.Pegawai, error) {
 	_, err := r.db.ExecContext(ctx,
-		`UPDATE pegawai SET nip=$1, nama=$2, role=$3, aktif=$4, updated_at=now()
+		`UPDATE pegawai SET nomor_wa=NULLIF($1,''), nama=$2, role=$3, aktif=$4, updated_at=now()
 		 WHERE id=$5 AND opd_id=$6`,
-		p.NIP, p.Nama, p.Role, p.Aktif, id, p.OPDID,
+		p.NomorWA, p.Nama, p.Role, p.Aktif, id, p.OPDID,
 	)
 	if err != nil {
 		return model.Pegawai{}, err

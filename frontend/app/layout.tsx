@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import 'sweetalert2/dist/sweetalert2.min.css';
 import './globals.css';
 import { AuthProvider } from '@/lib/auth';
 import ServiceWorkerRegister from '@/components/ServiceWorkerRegister';

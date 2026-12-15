@@ -593,8 +593,8 @@ func (h *CutiHandler) buildLampiranPDF(cuti *model.Cuti, originalPath string) (s
 	pdf.SetFont("Helvetica", "", 10)
 	pdf.CellFormat(38, 7, "Nama", "L", 0, "", false, 0, "")
 	pdf.CellFormat(140, 7, ": "+cuti.NamaPegawai, "R", 1, "", false, 0, "")
-	pdf.CellFormat(38, 7, "NIP", "LB", 0, "", false, 0, "")
-	pdf.CellFormat(140, 7, ": "+cuti.NIP, "RB", 1, "", false, 0, "")
+	pdf.CellFormat(38, 7, "Nomor WA", "LB", 0, "", false, 0, "")
+	pdf.CellFormat(140, 7, ": "+cuti.NomorWA, "RB", 1, "", false, 0, "")
 
 	pdf.Ln(5)
 	pdf.SetFont("Helvetica", "B", 11)
@@ -644,7 +644,7 @@ func (h *CutiHandler) buildLampiranPDF(cuti *model.Cuti, originalPath string) (s
 	pdf.CellFormat(89, 6, cuti.NamaPegawai, "", 1, "C", false, 0, "")
 	pdf.SetFont("Helvetica", "", 9)
 	pdf.CellFormat(89, 5, "", "", 0, "C", false, 0, "")
-	pdf.CellFormat(89, 5, "NIP. "+cuti.NIP, "", 1, "C", false, 0, "")
+	pdf.CellFormat(89, 5, "WA: "+cuti.NomorWA, "", 1, "C", false, 0, "")
 
 	if err := pdf.OutputFileAndClose(coverPath); err != nil {
 		return "", err

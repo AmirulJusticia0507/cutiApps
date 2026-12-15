@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { downloadLampiran, openLampiran, printLampiran } from '@/lib/api';
+import { notify } from '@/lib/notify';
 
 type Action = 'preview' | 'download' | 'print';
 
@@ -13,17 +14,15 @@ export function LampiranButton({
   disabled,
 }: Readonly<{ cutiId: number; disabled?: boolean }>) {
   const [loading, setLoading] = useState<Action | null>(null);
-  const [error, setError] = useState('');
 
   async function run(action: Action) {
-    setError('');
     setLoading(action);
     try {
       if (action === 'preview') await openLampiran(cutiId);
       else if (action === 'download') await downloadLampiran(cutiId);
       else await printLampiran(cutiId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memproses lampiran');
+      notify('error', 'Gagal memproses lampiran', err instanceof Error ? err.message : 'Silakan coba lagi.');
     } finally {
       setLoading(null);
     }
@@ -62,7 +61,6 @@ export function LampiranButton({
           🖨️ {loading === 'print' ? 'Menyiapkan…' : 'Cetak'}
         </button>
       </div>
-      {error && <span className="max-w-[240px] text-[10px] leading-tight text-rose-600">{error}</span>}
     </div>
   );
 }

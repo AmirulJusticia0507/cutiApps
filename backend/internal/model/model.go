@@ -37,7 +37,8 @@ type JenisCuti struct {
 
 type Pegawai struct {
 	ID           int    `json:"id"`
-	NIP          string `json:"nip"`
+	NIP          string `json:"nip,omitempty"`
+	NomorWA      string `json:"nomor_wa"`
 	Nama         string `json:"nama"`
 	OPDID        int    `json:"opd_id"`
 	Role         int    `json:"role"`
@@ -61,7 +62,8 @@ type PasswordHistory struct {
 type Cuti struct {
 	ID                int        `json:"id"`
 	PegawaiID         int        `json:"pegawai_id"`
-	NIP               string     `json:"nip"`
+	NIP               string     `json:"nip,omitempty"`
+	NomorWA           string     `json:"nomor_wa"`
 	NamaPegawai       string     `json:"nama_pegawai"`
 	OPDID             int        `json:"opd_id"`
 	OPD               *OPD       `json:"opd"`
@@ -84,7 +86,8 @@ type Cuti struct {
 type TransaksiKuota struct {
 	ID             int64   `json:"id"`
 	PegawaiID      int     `json:"pegawai_id"`
-	NIP            string  `json:"nip"`
+	NIP            string  `json:"nip,omitempty"`
+	NomorWA        string  `json:"nomor_wa"`
 	NamaPegawai    string  `json:"nama_pegawai"`
 	JenisCutiID    int     `json:"jenis_cuti_id"`
 	KodeJenisCuti  string  `json:"kode_jenis_cuti"`

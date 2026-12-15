@@ -2,7 +2,7 @@
 -- 001_seed.sql
 -- Data awal: OPD, jenis cuti, pegawai, dan kuota cuti
 --
--- Login  : Username = NIP, password = 8 digit pertama NIP (default awal).
+-- Login  : Username = NIP, password awal = 8 digit pertama NIP.
 -- Hash   : bcrypt via pgcrypto
 -- ─────────────────────────────────────────────────────────────
 
@@ -44,7 +44,13 @@ FROM (VALUES
     ('199603122021012002', 'RINA WIJAYA',   '159', 2)
 ) AS v(nip, nama, kode_opd, role)
 JOIN opd o ON o.kode = v.kode_opd
-ON CONFLICT (nip) DO NOTHING;
+ON CONFLICT (nip) DO UPDATE SET
+    nama = EXCLUDED.nama,
+    opd_id = EXCLUDED.opd_id,
+    role = EXCLUDED.role,
+    password_hash = EXCLUDED.password_hash,
+    aktif = true,
+    updated_at = now();
 
 -- ── Kuota CT (Cuti Tahunan) tahun berjalan ───────────────────
 -- kuota 12, terpakai sesuai data awal.
@@ -54,20 +60,22 @@ FROM (VALUES
     ('199401302019021001',  5),
     ('199110312019021003',  0),
     ('199309062011011001',  2),
-    ('199011192019021002',  1),
+    ('199011192019021002', 10),
     ('199704122015032001',  8),
     ('199201182016041006',  5),
     ('199405212019021005',  1),
     ('199410282010011003',  1),
     ('199710042019021001',  5),
     ('199905272019032011',  8),
-    ('199202062020122017',  1),
+    ('199202062020122017', 12),
     ('199508172020121001',  3),
     ('199603122021012002',  0)
 ) AS v(nip, terpakai)
 JOIN pegawai p ON p.nip = v.nip
 JOIN jenis_cuti jc ON jc.kode = 'CT'
-ON CONFLICT (pegawai_id, jenis_cuti_id, tahun) DO NOTHING;
+ON CONFLICT (pegawai_id, jenis_cuti_id, tahun) DO UPDATE SET
+    kuota = EXCLUDED.kuota,
+    terpakai = EXCLUDED.terpakai;
 
 -- Catat saldo pemakaian awal agar dapat ditelusuri pada buku transaksi.
 INSERT INTO transaksi_kuota (
@@ -78,11 +86,22 @@ SELECT kc.id, kc.pegawai_id, kc.jenis_cuti_id, kc.tahun,
        'saldo_awal', -kc.terpakai, 'Saldo pemakaian awal dari data seeder'
 FROM kuota_cuti kc
 WHERE kc.terpakai > 0
-  AND NOT EXISTS (
-      SELECT 1 FROM transaksi_kuota tk
-      WHERE tk.kuota_cuti_id = kc.id
-        AND tk.jenis_transaksi = 'saldo_awal'
-  );
+ON CONFLICT (kuota_cuti_id) WHERE jenis_transaksi = 'saldo_awal'
+DO UPDATE SET
+    pegawai_id = EXCLUDED.pegawai_id,
+    jenis_cuti_id = EXCLUDED.jenis_cuti_id,
+    tahun = EXCLUDED.tahun,
+    perubahan_hari = EXCLUDED.perubahan_hari,
+    keterangan = EXCLUDED.keterangan;
+
+DELETE FROM transaksi_kuota tk
+USING kuota_cuti kc, jenis_cuti jc
+WHERE tk.kuota_cuti_id = kc.id
+  AND kc.jenis_cuti_id = jc.id
+  AND jc.kode = 'CT'
+  AND kc.tahun = EXTRACT(YEAR FROM now())::int
+  AND kc.terpakai = 0
+  AND tk.jenis_transaksi = 'saldo_awal';
 
 -- ── Kuota CB & CM tahun berjalan (terpakai 0) ────────────────
 INSERT INTO kuota_cuti (pegawai_id, jenis_cuti_id, tahun, kuota, terpakai)

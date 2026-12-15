@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { api, type PasswordHistory, type Pegawai } from '@/lib/api';
 import { AKSI_PASSWORD_LABEL, formatWaktu } from '@/lib/format';
+import { confirmAction, notify } from '@/lib/notify';
 
 type ResetResult = {
   message: string;
@@ -25,7 +26,6 @@ export function ResetPasswordModal({
   const [history, setHistory] = useState<PasswordHistory[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
   const [result, setResult] = useState<ResetResult | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -34,7 +34,6 @@ export function ResetPasswordModal({
     let cancelled = false;
 
     setLoading(true);
-    setError('');
     setResult(null);
     setCopied(false);
     api<PasswordHistory[]>(`/pegawai/${pegawai.id}/password-history`)
@@ -42,7 +41,7 @@ export function ResetPasswordModal({
         if (!cancelled) setHistory(rows);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Gagal memuat riwayat password');
+        if (!cancelled) notify('error', 'Gagal memuat riwayat password', err instanceof Error ? err.message : 'Silakan coba lagi.');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -55,18 +54,18 @@ export function ResetPasswordModal({
 
   async function onReset() {
     if (!pegawai) return;
-    if (!confirm(`Reset password ${pegawai.nama} ke 8 digit pertama NIP?`)) return;
+    if (!(await confirmAction('Reset password?', `Password ${pegawai.nama} akan diatur ulang menggunakan 8 digit terakhir nomor WA.`, 'Ya, reset'))) return;
 
     setSubmitting(true);
-    setError('');
     try {
       const res = await api<ResetResult>(`/pegawai/${pegawai.id}/reset-password`, {
         method: 'POST',
       });
       setResult(res);
+      await notify('success', 'Password berhasil direset', 'Password sementara ditampilkan pada panel ini.');
       onDone();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mereset password');
+      notify('error', 'Gagal mereset password', err instanceof Error ? err.message : 'Silakan coba lagi.');
     } finally {
       setSubmitting(false);
     }
@@ -78,7 +77,7 @@ export function ResetPasswordModal({
       await navigator.clipboard.writeText(result.password_sementara);
       setCopied(true);
     } catch {
-      /* clipboard tidak tersedia */
+      notify('error', 'Gagal menyalin password', 'Salin password sementara secara manual dari panel ini.');
     }
   }
 
@@ -88,14 +87,8 @@ export function ResetPasswordModal({
         <div className="space-y-4">
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
             <p className="font-medium text-slate-800">{pegawai.nama}</p>
-            <p className="text-xs text-slate-500">NIP: {pegawai.nip}</p>
+            <p className="text-xs text-slate-500">WA: {pegawai.nomor_wa}</p>
           </div>
-
-          {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {error}
-            </div>
-          )}
 
           {result ? (
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800">
@@ -120,7 +113,7 @@ export function ResetPasswordModal({
             </div>
           ) : (
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              Password akan dikembalikan ke <strong>8 digit pertama NIP</strong>. Pegawai dapat
+              Password akan dikembalikan ke <strong>8 digit terakhir nomor WA</strong>. Pegawai dapat
               menggantinya sendiri setelah login.
             </div>
           )}

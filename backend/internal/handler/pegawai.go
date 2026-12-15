@@ -62,7 +62,7 @@ func (h *PegawaiHandler) Get(c *gin.Context) {
 }
 
 type pegawaiInput struct {
-	NIP      string `json:"nip" binding:"required"`
+	NomorWA  string `json:"nomor_wa" binding:"required"`
 	Nama     string `json:"nama" binding:"required"`
 	Role     int    `json:"role" binding:"required"`
 	Password string `json:"password"`
@@ -73,13 +73,19 @@ func validPassword(password string) bool {
 	return utf8.RuneCountInString(password) >= 8
 }
 
-// defaultPassword: 8 digit pertama NIP (password awal akun baru).
-func defaultPassword(nip string) string {
-	nip = strings.TrimSpace(nip)
-	if len(nip) > 8 {
-		nip = nip[:8]
+// resetPasswordValue: 8 digit terakhir nomor WA untuk reset oleh admin.
+func resetPasswordValue(nomorWA string) string {
+	var digits strings.Builder
+	for _, r := range nomorWA {
+		if r >= '0' && r <= '9' {
+			digits.WriteRune(r)
+		}
 	}
-	return nip
+	value := digits.String()
+	if len(value) > 8 {
+		value = value[len(value)-8:]
+	}
+	return value
 }
 
 // Create: POST /api/pegawai
@@ -88,18 +94,20 @@ func (h *PegawaiHandler) Create(c *gin.Context) {
 
 	var req pegawaiInput
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Error(c, http.StatusBadRequest, "NIP, nama, dan role wajib diisi")
+		httpx.Error(c, http.StatusBadRequest, "nomor WA, nama, dan role wajib diisi")
+		return
+	}
+	req.NomorWA = normalizeWhatsApp(req.NomorWA)
+	if len(req.NomorWA) < 11 || len(req.NomorWA) > 16 {
+		httpx.Error(c, http.StatusBadRequest, "format nomor WA tidak valid")
 		return
 	}
 	if req.Role != model.RoleAdmin && req.Role != model.RolePegawai {
 		httpx.Error(c, http.StatusBadRequest, "role harus 1 (admin) atau 2 (pegawai)")
 		return
 	}
-	if req.Password == "" {
-		req.Password = defaultPassword(req.NIP)
-	}
 	if !validPassword(req.Password) {
-		httpx.Error(c, http.StatusBadRequest, "password minimal 8 karakter")
+		httpx.Error(c, http.StatusBadRequest, "password awal wajib diisi dan minimal 8 karakter")
 		return
 	}
 
@@ -115,11 +123,11 @@ func (h *PegawaiHandler) Create(c *gin.Context) {
 	}
 
 	p, err := h.repo.Create(c.Request.Context(), model.Pegawai{
-		NIP: req.NIP, Nama: req.Nama, OPDID: claims.OPDID,
+		NomorWA: req.NomorWA, Nama: req.Nama, OPDID: claims.OPDID,
 		Role: req.Role, PasswordHash: string(hash), Aktif: aktif,
 	})
 	if err != nil {
-		httpx.Error(c, http.StatusBadRequest, "gagal menambah pegawai (mungkin NIP sudah terdaftar)")
+		httpx.Error(c, http.StatusBadRequest, "gagal menambah pegawai (mungkin nomor WA sudah terdaftar)")
 		return
 	}
 	_ = h.history.Add(c.Request.Context(), p.ID, &claims.PegawaiID, "dibuat")
@@ -152,7 +160,7 @@ func (h *PegawaiHandler) Update(c *gin.Context) {
 
 	var req pegawaiInput
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Error(c, http.StatusBadRequest, "NIP, nama, dan role wajib diisi")
+		httpx.Error(c, http.StatusBadRequest, "nomor WA, nama, dan role wajib diisi")
 		return
 	}
 	if req.Role != model.RoleAdmin && req.Role != model.RolePegawai {
@@ -165,11 +173,16 @@ func (h *PegawaiHandler) Update(c *gin.Context) {
 		aktif = *req.Aktif
 	}
 
+	req.NomorWA = normalizeWhatsApp(req.NomorWA)
+	if len(req.NomorWA) < 11 || len(req.NomorWA) > 16 {
+		httpx.Error(c, http.StatusBadRequest, "format nomor WA tidak valid")
+		return
+	}
 	updated, err := h.repo.Update(c.Request.Context(), id, model.Pegawai{
-		NIP: req.NIP, Nama: req.Nama, Role: req.Role, Aktif: aktif, OPDID: claims.OPDID,
+		NomorWA: req.NomorWA, Nama: req.Nama, Role: req.Role, Aktif: aktif, OPDID: claims.OPDID,
 	})
 	if err != nil {
-		httpx.Error(c, http.StatusBadRequest, "gagal mengubah pegawai (mungkin NIP sudah dipakai)")
+		httpx.Error(c, http.StatusBadRequest, "gagal mengubah pegawai (mungkin nomor WA sudah dipakai)")
 		return
 	}
 
@@ -195,7 +208,7 @@ func (h *PegawaiHandler) Update(c *gin.Context) {
 }
 
 // ResetPassword: POST /api/pegawai/:id/reset-password
-// Mengembalikan password pegawai ke 8 digit pertama NIP (khusus admin).
+// Mengembalikan password pegawai ke 8 digit terakhir nomor WA (khusus admin).
 func (h *PegawaiHandler) ResetPassword(c *gin.Context) {
 	claims, _ := middleware.Claims(c)
 	id, err := strconv.Atoi(c.Param("id"))
@@ -222,9 +235,9 @@ func (h *PegawaiHandler) ResetPassword(c *gin.Context) {
 		return
 	}
 
-	temporary := defaultPassword(p.NIP)
+	temporary := resetPasswordValue(p.NomorWA)
 	if !validPassword(temporary) {
-		httpx.Error(c, http.StatusBadRequest, "NIP terlalu pendek untuk membuat password default")
+		httpx.Error(c, http.StatusBadRequest, "nomor WA terlalu pendek untuk membuat password default")
 		return
 	}
 
@@ -240,7 +253,7 @@ func (h *PegawaiHandler) ResetPassword(c *gin.Context) {
 	_ = h.history.Add(c.Request.Context(), id, &claims.PegawaiID, "reset_admin")
 
 	httpx.OK(c, http.StatusOK, gin.H{
-		"message":            "password berhasil direset ke 8 digit pertama NIP",
+		"message":            "password berhasil direset ke 8 digit terakhir nomor WA",
 		"password_sementara": temporary,
 		"pegawai":            p,
 	})

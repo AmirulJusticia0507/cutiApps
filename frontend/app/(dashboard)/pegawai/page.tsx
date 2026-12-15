@@ -6,6 +6,7 @@ import { Modal } from '@/components/Modal';
 import { ResetPasswordModal } from '@/components/ResetPasswordModal';
 import { api, type Pegawai } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { confirmAction, notify } from '@/lib/notify';
 import {
   formatTanggal,
   opdLabel,
@@ -16,14 +17,14 @@ import {
 } from '@/lib/format';
 
 type FormState = {
-  nip: string;
+  nomor_wa: string;
   nama: string;
   role: number;
   password: string;
   aktif: boolean;
 };
 
-const emptyForm: FormState = { nip: '', nama: '', role: ROLE_PEGAWAI, password: '', aktif: true };
+const emptyForm: FormState = { nomor_wa: '', nama: '', role: ROLE_PEGAWAI, password: '', aktif: true };
 
 export default function PegawaiPage() {
   const { user } = useAuth();
@@ -32,8 +33,6 @@ export default function PegawaiPage() {
   const [list, setList] = useState<Pegawai[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Pegawai | null>(null);
@@ -58,35 +57,25 @@ export default function PegawaiPage() {
   function openCreate() {
     setEditing(null);
     setForm(emptyForm);
-    setError('');
     setOpen(true);
   }
 
   function openEdit(p: Pegawai) {
     setEditing(p);
-    setForm({ nip: p.nip, nama: p.nama, role: p.role, password: '', aktif: p.aktif });
-    setError('');
+    setForm({ nomor_wa: p.nomor_wa, nama: p.nama, role: p.role, password: '', aktif: p.aktif });
     setOpen(true);
   }
 
-  function onNIPChange(value: string) {
-    setForm((f) => {
-      const next = { ...f, nip: value };
-      if (!editing && (f.password === '' || f.password === f.nip.slice(0, 8))) {
-        next.password = value.slice(0, 8);
-      }
-      return next;
-    });
+  function onPhoneChange(value: string) {
+    setForm((f) => ({ ...f, nomor_wa: value }));
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
-    setSuccess('');
     setSubmitting(true);
     try {
       const body: Record<string, unknown> = {
-        nip: form.nip,
+        nomor_wa: form.nomor_wa,
         nama: form.nama,
         role: form.role,
         aktif: form.aktif,
@@ -95,28 +84,28 @@ export default function PegawaiPage() {
 
       if (editing) {
         await api(`/pegawai/${editing.id}`, { method: 'PUT', body });
-        setSuccess('Data pegawai berhasil diperbarui.');
+        await notify('success', 'Berhasil', 'Data pegawai berhasil diperbarui.');
       } else {
         await api('/pegawai', { method: 'POST', body });
-        setSuccess('Pegawai baru berhasil ditambahkan.');
+        await notify('success', 'Berhasil', 'Pegawai baru berhasil ditambahkan.');
       }
       setOpen(false);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan data pegawai');
+      notify('error', 'Gagal menyimpan data pegawai', err instanceof Error ? err.message : 'Silakan coba lagi.');
     } finally {
       setSubmitting(false);
     }
   }
 
   async function onDelete(p: Pegawai) {
-    if (!confirm(`Hapus pegawai ${p.nama}?`)) return;
+    if (!(await confirmAction('Hapus pegawai?', `Akun ${p.nama} akan dihapus.`, 'Ya, hapus'))) return;
     try {
       await api(`/pegawai/${p.id}`, { method: 'DELETE' });
-      setSuccess('Pegawai berhasil dihapus.');
+      await notify('success', 'Berhasil', 'Pegawai berhasil dihapus.');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus pegawai');
+      notify('error', 'Gagal menghapus pegawai', err instanceof Error ? err.message : 'Silakan coba lagi.');
     }
   }
 
@@ -129,7 +118,7 @@ export default function PegawaiPage() {
   }
 
   function handlePrint() {
-    setPrintedAt(
+          setPrintedAt(
       new Date().toLocaleString('id-ID', {
         day: '2-digit',
         month: 'long',
@@ -182,7 +171,7 @@ export default function PegawaiPage() {
             Daftar Data Pegawai
           </h2>
           <p className="mt-1 text-[10px] text-slate-600">
-            Dicetak: {printedAt || formatTanggal(new Date().toISOString())} · oleh {user?.nama} ({user?.nip})
+            Dicetak: {printedAt || formatTanggal(new Date().toISOString())} · oleh {user?.nama} ({user?.nomor_wa})
           </p>
         </div>
 
@@ -190,7 +179,7 @@ export default function PegawaiPage() {
           <thead>
             <tr className="bg-slate-100 text-left uppercase tracking-wide text-slate-700">
               <th className="w-10 border border-slate-400 px-2 py-1.5 text-center">No</th>
-              <th className="border border-slate-400 px-2 py-1.5">NIP</th>
+              <th className="border border-slate-400 px-2 py-1.5">Nomor WhatsApp</th>
               <th className="border border-slate-400 px-2 py-1.5">Nama</th>
               <th className="border border-slate-400 px-2 py-1.5">Role</th>
               <th className="border border-slate-400 px-2 py-1.5 text-center">Sisa Kuota CT</th>
@@ -201,7 +190,7 @@ export default function PegawaiPage() {
             {list.map((p, i) => (
               <tr key={p.id}>
                 <td className="border border-slate-400 px-2 py-1.5 text-center">{i + 1}</td>
-                <td className="border border-slate-400 px-2 py-1.5 font-mono">{p.nip}</td>
+                <td className="border border-slate-400 px-2 py-1.5 font-mono">{p.nomor_wa}</td>
                 <td className="border border-slate-400 px-2 py-1.5">{p.nama}</td>
                 <td className="border border-slate-400 px-2 py-1.5">{roleLabel(p.role)}</td>
                 <td className="border border-slate-400 px-2 py-1.5 text-center">{p.sisa_kuota_ct} hari</td>
@@ -223,27 +212,17 @@ export default function PegawaiPage() {
             <p>Admin Kepegawaian</p>
             <div className="h-14" />
             <p className="font-semibold underline">{user?.nama}</p>
-            <p>NIP: {user?.nip}</p>
+            <p>WA: {user?.nomor_wa}</p>
           </div>
         </div>
       </div>
 
-      {success && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 print:hidden">
-          {success}
-        </div>
-      )}
-      {error && !open && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 print:hidden">
-          {error}
-        </div>
-      )}
 
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm print:hidden">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Cari nama atau NIP…"
+          placeholder="Cari nama atau nomor WA…"
           className="w-full max-w-sm rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200 sm:w-80"
         />
       </div>
@@ -253,7 +232,7 @@ export default function PegawaiPage() {
           <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-4 py-3">NIP</th>
+                <th className="px-4 py-3">Nomor WhatsApp</th>
                 <th className="px-4 py-3">Nama</th>
                 <th className="px-4 py-3">OPD</th>
                 <th className="px-4 py-3">Role</th>
@@ -276,7 +255,7 @@ export default function PegawaiPage() {
               ) : (
                 list.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50/60">
-                    <td className="px-4 py-3 font-mono text-xs text-slate-600">{p.nip}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-slate-600">{p.nomor_wa}</td>
                     <td className="px-4 py-3 font-medium text-slate-800">{p.nama}</td>
                     <td className="px-4 py-3 text-slate-600" title={p.opd?.nama}>
                       {opdSingkatan(p.opd)}
@@ -310,8 +289,6 @@ export default function PegawaiPage() {
                         </button>
                         <button
                           onClick={() => {
-                            setError('');
-                            setSuccess('');
                             setResetTarget(p);
                           }}
                           className="rounded-md border border-amber-200 px-2 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50"
@@ -340,17 +317,15 @@ export default function PegawaiPage() {
         onClose={() => setOpen(false)}
       >
         <form onSubmit={onSubmit} className="space-y-4">
-          {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {error}
-            </div>
-          )}
           <label className="block text-sm font-medium text-slate-700">
-            NIP
+            Nomor WhatsApp
             <input
-              value={form.nip}
-              onChange={(e) => onNIPChange(e.target.value)}
+              type="tel"
+              inputMode="tel"
+              value={form.nomor_wa}
+              onChange={(e) => onPhoneChange(e.target.value)}
               required
+              placeholder="+62 812-3456-7890"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 outline-none focus:border-sky-500"
             />
           </label>
@@ -386,12 +361,13 @@ export default function PegawaiPage() {
           </div>
           <label className="block text-sm font-medium text-slate-700">
             Password {editing && <span className="text-xs font-normal text-slate-400">(kosongkan jika tidak diubah)</span>}
-            {!editing && <span className="text-xs font-normal text-slate-400">(default: 8 digit pertama NIP)</span>}
+            {!editing && <span className="text-xs font-normal text-slate-400">(password sementara dari admin)</span>}
             <input
               type="password"
               value={form.password}
               onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-              placeholder={editing ? '••••••' : '8 digit pertama NIP'}
+              placeholder={editing ? '••••••' : 'Password sementara'}
+              required={!editing}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 outline-none focus:border-sky-500"
             />
           </label>
@@ -429,7 +405,7 @@ export default function PegawaiPage() {
         pegawai={resetTarget}
         onClose={() => setResetTarget(null)}
         onDone={() => {
-          setSuccess('Password pegawai berhasil direset.');
+          void notify('success', 'Password direset', 'Password sementara sudah diatur ulang.');
           load();
         }}
       />

@@ -1,6 +1,7 @@
 export type User = {
   id: number;
-  nip: string;
+  nip?: string;
+  nomor_wa: string;
   nama: string;
   role: number;
   opd_id: number;
@@ -23,7 +24,8 @@ export type JenisCuti = {
 
 export type Pegawai = {
   id: number;
-  nip: string;
+  nip?: string;
+  nomor_wa: string;
   nama: string;
   opd_id: number;
   role: number;
@@ -46,7 +48,8 @@ export type PasswordHistory = {
 export type Cuti = {
   id: number;
   pegawai_id: number;
-  nip: string;
+  nip?: string;
+  nomor_wa: string;
   nama_pegawai: string;
   opd_id: number;
   opd?: OPD;
@@ -72,7 +75,8 @@ export type CutiList = {
 export type TransaksiKuota = {
   id: number;
   pegawai_id: number;
-  nip: string;
+  nip?: string;
+  nomor_wa: string;
   nama_pegawai: string;
   jenis_cuti_id: number;
   kode_jenis_cuti: string;

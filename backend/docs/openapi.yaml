@@ -5,7 +5,7 @@ info:
   description: |
     REST API untuk pengajuan, verifikasi, dan pelaporan cuti pegawai.
 
-    **Autentikasi:** Login dengan NIP + password untuk memperoleh JWT, lalu
+    **Autentikasi:** Login dengan nomor WhatsApp + password untuk memperoleh JWT, lalu
     sertakan header `Authorization: Bearer <token>` pada setiap request terproteksi.
 
     **Role:** `1` = Admin Kepegawaian, `2` = Pegawai.
@@ -43,7 +43,7 @@ components:
           example: 401
         message:
           type: string
-          example: "NIP atau password salah"
+          example: "nomor WA atau password salah"
 
     SuccessResponse:
       type: object
@@ -59,15 +59,15 @@ components:
 
     LoginRequest:
       type: object
-      required: [nip, password, captcha_token, captcha_answer]
+      required: [nomor_wa, password, captcha_token, captcha_answer]
       properties:
-        nip:
+        nomor_wa:
           type: string
-          example: "199001012015011001"
+          example: "+6281234567890"
         password:
           type: string
-          description: Default akun baru = 8 digit pertama NIP.
-          example: "19900101"
+          description: Password sementara yang diatur saat akun dibuat.
+          example: "password-rahasia"
         captcha_token:
           type: string
           description: Token sekali pakai dari GET /auth/captcha.
@@ -140,7 +140,11 @@ components:
           example: 1
         nip:
           type: string
-          example: "199001012015011001"
+          nullable: true
+          description: Identifier lama, hanya untuk kompatibilitas data historis.
+        nomor_wa:
+          type: string
+          example: "+6281234567890"
         nama:
           type: string
           example: "Budi Santoso"
@@ -236,7 +240,11 @@ components:
           example: 5
         nip:
           type: string
-          example: "199001012015011001"
+          nullable: true
+          description: Identifier NIP lama, jika ada.
+        nomor_wa:
+          type: string
+          example: "+6281234567890"
         nama:
           type: string
           example: "Budi Santoso"
@@ -258,11 +266,11 @@ components:
 
     PegawaiInput:
       type: object
-      required: [nip, nama, role]
+      required: [nomor_wa, nama, role]
       properties:
-        nip:
+        nomor_wa:
           type: string
-          example: "199901012020011001"
+          example: "+6281234567890"
         nama:
           type: string
           example: "Pegawai Baru"
@@ -272,8 +280,8 @@ components:
           example: 2
         password:
           type: string
-          description: Opsional; jika kosong saat create, dipakai 8 digit pertama NIP. Minimal 8 karakter.
-          example: "19990101"
+          description: Wajib saat membuat pegawai dan minimal 8 karakter; opsional saat memperbarui.
+          example: "password-sementara"
         aktif:
           type: boolean
           example: true
@@ -289,6 +297,10 @@ components:
           example: 5
         nip:
           type: string
+          nullable: true
+        nomor_wa:
+          type: string
+          example: "+6281234567890"
           example: "199001012015011001"
         nama_pegawai:
           type: string
@@ -336,6 +348,10 @@ components:
           type: integer
         nip:
           type: string
+          nullable: true
+        nomor_wa:
+          type: string
+          example: "+6281234567890"
         nama_pegawai:
           type: string
         jenis_cuti_id:
@@ -473,7 +489,7 @@ paths:
   /auth/login:
     post:
       tags: [Auth]
-      summary: Login (NIP + password + CAPTCHA)
+      summary: Login (nomor WhatsApp + password + CAPTCHA)
       security: []
       requestBody:
         required: true
@@ -681,7 +697,7 @@ paths:
           in: query
           schema:
             type: string
-          description: Pencarian nama / NIP
+          description: Pencarian nama / nomor WhatsApp
         - name: page
           in: query
           schema:
@@ -786,7 +802,7 @@ paths:
     post:
       tags: [Pegawai]
       summary: Reset password pegawai (admin)
-      description: Mengembalikan password pegawai ke 8 digit pertama NIP dan mencatat riwayat.
+      description: Mengatur password sementara ke 8 digit terakhir nomor WhatsApp dan mencatat riwayat.
       security:
         - bearerAuth: []
       parameters:
@@ -805,7 +821,7 @@ paths:
                 properties:
                   message:
                     type: string
-                    example: "password berhasil direset ke 8 digit pertama NIP"
+                    example: "password berhasil direset ke 8 digit terakhir nomor WA"
                   password_sementara:
                     type: string
                     example: "19900101"

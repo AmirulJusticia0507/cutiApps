@@ -4,17 +4,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
+import { notify } from '@/lib/notify';
 
 type Captcha = { question: string; token: string };
 
 export default function LoginPage() {
   const { login } = useAuth();
   const router = useRouter();
-  const [nip, setNip] = useState('');
+  const [nomorWA, setNomorWA] = useState('');
   const [password, setPassword] = useState('');
   const [captcha, setCaptcha] = useState<Captcha | null>(null);
   const [captchaAnswer, setCaptchaAnswer] = useState('');
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const refreshCaptcha = useCallback(async () => {
@@ -23,7 +23,7 @@ export default function LoginPage() {
       setCaptcha(await api<Captcha>('/auth/captcha'));
     } catch {
       setCaptcha(null);
-      setError('CAPTCHA tidak dapat dimuat. Periksa koneksi lalu coba lagi.');
+      notify('error', 'CAPTCHA gagal dimuat', 'Periksa koneksi lalu coba lagi.');
     }
   }, []);
 
@@ -33,17 +33,16 @@ export default function LoginPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
     if (!captcha || !/^\d+$/.test(captchaAnswer)) {
-      setError('Jawab CAPTCHA terlebih dahulu.');
+      notify('warning', 'CAPTCHA diperlukan', 'Jawab CAPTCHA terlebih dahulu.');
       return;
     }
     setLoading(true);
     try {
-      await login(nip.trim(), password, captcha.token, Number(captchaAnswer));
+      await login(nomorWA.trim(), password, captcha.token, Number(captchaAnswer));
       router.replace('/dashboard');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal masuk');
+      notify('error', 'Gagal masuk', err instanceof Error ? err.message : 'Periksa nomor WA dan password.');
       void refreshCaptcha();
     } finally {
       setLoading(false);
@@ -80,24 +79,19 @@ export default function LoginPage() {
         <form onSubmit={onSubmit} className="w-full max-w-sm">
           <h2 className="text-2xl font-bold text-slate-900">Masuk</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Gunakan NIP dan password Anda.
+            Gunakan nomor WhatsApp dan password Anda.
           </p>
 
-          {error && (
-            <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-              {error}
-            </div>
-          )}
 
           <label className="mt-6 block text-sm font-medium text-slate-700">
-            NIP
+            Nomor WhatsApp
             <input
-              value={nip}
-              onChange={(e) => setNip(e.target.value)}
+              value={nomorWA}
+              onChange={(e) => setNomorWA(e.target.value)}
               required
-              inputMode="numeric"
+              inputMode="tel"
               autoComplete="username"
-              placeholder="Contoh: 199401302019021001"
+              placeholder="Contoh: +62 812-3456-7890"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
             />
           </label>
@@ -110,7 +104,7 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
               autoComplete="current-password"
-              placeholder="Password awal = 8 digit pertama NIP"
+              placeholder="Masukkan password Anda"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
             />
           </label>
@@ -144,7 +138,7 @@ export default function LoginPage() {
           </button>
 
           <p className="mt-6 text-center text-xs text-slate-400">
-            Password awal untuk semua akun adalah 8 digit pertama NIP. Ubah password lewat menu profil setelah masuk.
+            Masuk dengan nomor WhatsApp yang terdaftar. Ubah password lewat menu profil setelah masuk.
           </p>
         </form>
       </div>

@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Modal } from '@/components/Modal';
 import { api } from '@/lib/api';
+import { notify } from '@/lib/notify';
 
 const emptyForm = { password_lama: '', password_baru: '', konfirmasi: '' };
 
@@ -15,32 +16,25 @@ export function ChangePasswordModal({
   onClose: () => void;
 }) {
   const [form, setForm] = useState(emptyForm);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   function close() {
     setForm(emptyForm);
-    setError('');
-    setSuccess('');
     onClose();
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
-    setSuccess('');
-
-    if (form.password_baru.length < 8) {
-      setError('Password baru minimal 8 karakter.');
+    if (!form.password_baru.trim()) {
+      notify('warning', 'Password belum diisi', 'Masukkan password baru yang mudah Anda ingat.');
       return;
     }
     if (form.password_baru !== form.konfirmasi) {
-      setError('Konfirmasi password baru tidak cocok.');
+      notify('error', 'Konfirmasi tidak cocok', 'Ulangi password baru dengan nilai yang sama.');
       return;
     }
     if (form.password_baru === form.password_lama) {
-      setError('Password baru harus berbeda dari password lama.');
+      notify('warning', 'Password belum berubah', 'Password baru harus berbeda dari password lama.');
       return;
     }
 
@@ -54,9 +48,9 @@ export function ChangePasswordModal({
         },
       });
       setForm(emptyForm);
-      setSuccess('Password berhasil diubah. Gunakan password baru saat login berikutnya.');
+      await notify('success', 'Password berhasil diubah', 'Gunakan password baru saat login berikutnya.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengubah password');
+      notify('error', 'Gagal mengubah password', err instanceof Error ? err.message : 'Silakan coba lagi.');
     } finally {
       setSubmitting(false);
     }
@@ -65,16 +59,6 @@ export function ChangePasswordModal({
   return (
     <Modal open={open} title="Ubah Password" onClose={close}>
       <form onSubmit={onSubmit} className="space-y-4">
-        {error && (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {error}
-          </div>
-        )}
-        {success && (
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-            {success}
-          </div>
-        )}
 
         <label className="block text-sm font-medium text-slate-700">
           Password lama
@@ -94,12 +78,11 @@ export function ChangePasswordModal({
             value={form.password_baru}
             onChange={(e) => setForm((f) => ({ ...f, password_baru: e.target.value }))}
             required
-            minLength={8}
             autoComplete="new-password"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 outline-none focus:border-sky-500"
           />
           <span className="mt-1 block text-xs font-normal text-slate-400">
-            Minimal 8 karakter.
+            Bebas, gunakan password yang mudah Anda ingat.
           </span>
         </label>
         <label className="block text-sm font-medium text-slate-700">
@@ -109,7 +92,6 @@ export function ChangePasswordModal({
             value={form.konfirmasi}
             onChange={(e) => setForm((f) => ({ ...f, konfirmasi: e.target.value }))}
             required
-            minLength={8}
             autoComplete="new-password"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 outline-none focus:border-sky-500"
           />

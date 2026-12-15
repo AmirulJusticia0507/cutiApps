@@ -40,7 +40,7 @@ Aplikasi Pengajuan Cuti Pegawai adalah sistem internal pemerintahan daerah untuk
 
 Sistem ini menangani:
 
-- Autentikasi berbasis **NIP + Password** dengan token **JWT**.
+- Autentikasi berbasis **nomor WhatsApp + password** dengan token **JWT**.
 - **CAPTCHA matematika** dan pembatasan percobaan login per IP.
 - Pembatasan data berdasarkan **role** dan **OPD**.
 - **Kalkulasi otomatis** jumlah hari cuti (hari kerja / hari kalender).
@@ -68,17 +68,17 @@ Sistem ini menangani:
 
 ### 🔐 Autentikasi & Profil
 
-- Login menggunakan **NIP** dan **password**, dilindungi **CAPTCHA matematika** sekali pakai (berlaku 2 menit).
+- Login menggunakan **nomor WhatsApp** dan **password**, dilindungi **CAPTCHA matematika** sekali pakai (berlaku 2 menit).
 - Token **JWT** untuk otorisasi setiap request.
 - Endpoint `me` untuk mengambil profil user beserta **sisa kuota cuti**.
-- Menu **profil user** di pojok kanan atas dashboard, termasuk **Ubah Password** mandiri (password lama diverifikasi, password baru minimal 8 karakter).
-- Password awal akun baru = **8 digit pertama NIP**; pengguna disarankan segera menggantinya lewat menu profil.
+- Menu **profil user** di pojok kanan atas dashboard, termasuk **Ubah Password** mandiri (password lama diverifikasi; pengguna bebas menentukan panjang password baru dan sebaiknya memilih yang mudah diingat).
+- Password awal akun diatur admin saat dibuat; pengguna disarankan segera menggantinya lewat menu profil.
 - **Riwayat password** mencatat pembuatan akun, perubahan sendiri, perubahan admin, dan reset admin (tanpa menyimpan password lama).
-- **Reset password oleh admin** mengembalikan akun pegawai ke 8 digit pertama NIP lewat tombol **Reset** di Master Pegawai.
+- **Reset password oleh admin** mengatur password sementara ke 8 digit terakhir nomor WhatsApp lewat tombol **Reset** di Master Pegawai.
 
 ### 👥 Master Data Pegawai (Admin Kepegawaian)
 
-- Tabel pegawai per OPD: **NIP, Nama, OPD, Role, Sisa Kuota CT**.
+- Tabel pegawai per OPD: **Nomor WhatsApp, Nama, OPD, Role, Sisa Kuota CT**.
 - Operasi **CRUD** pegawai dan **reset password** per pegawai.
 - Tombol **Cetak / PDF** untuk mencetak daftar pegawai (kop OPD, tanggal cetak, dan kolom tanda tangan) atau menyimpannya sebagai PDF lewat dialog cetak browser.
 
@@ -104,7 +104,7 @@ Sistem ini menangani:
 
 ### 📊 Laporan Cuti (Admin & Pegawai)
 
-- Tabel laporan: **NIP, Nama, OPD, Jenis Cuti, Tanggal Awal–Akhir, Jumlah Hari, Status, Preview Lampiran**.
+- Tabel laporan: **Nomor WhatsApp, Nama, OPD, Jenis Cuti, Tanggal Awal–Akhir, Jumlah Hari, Status, Preview Lampiran**.
 - **Filter**: rentang tanggal, jenis cuti, status verifikasi, dan pegawai (khusus admin).
 - Pegawai hanya melihat **data pribadi**.
 
@@ -288,7 +288,7 @@ erDiagram
     }
     PEGAWAI {
         int id PK
-        string nip UK
+        string nomor_wa UK
         string nama
         int opd_id FK
         int role
@@ -325,7 +325,7 @@ erDiagram
 | -------------- | ------------------------------------------------------------------ |
 | `opd`        | Data referensi OPD.                                                |
 | `jenis_cuti` | Data referensi jenis cuti beserta aturan kuota & hitung hari.      |
-| `pegawai`    | Data pegawai sekaligus akun login (NIP, password hash, role, OPD). |
+| `pegawai`    | Data pegawai sekaligus akun login (nomor WA, password hash, role, OPD; NIP lama opsional). |
 | `kuota_cuti` | Kuota cuti per pegawai per jenis per tahun (kuota & terpakai).     |
 | `cuti`       | Data pengajuan cuti, status, lampiran, dan jejak verifikasi.       |
 
@@ -348,7 +348,7 @@ Cara pakai singkat:
 
 - **Postman**: Import `docs/postman/CutiApps.postman_collection.json` dan `docs/postman/CutiApps.postman_environment.json`, pilih environment *CutiApps Local*, lalu jalankan **Ambil CAPTCHA** sebelum **Login**. Request CAPTCHA menghitung jawaban dan menyimpan `{{captcha_token}}` + `{{captcha_answer}}` otomatis; token tersimpan ke `{{token}}` setelah login.
 - **Bruno**: Buka folder `docs/bruno/`, pilih environment *Local*, lalu jalankan **Ambil CAPTCHA** (seq 1) sebelum **Login** (seq 2). Variabel `{{captcha_token}}`/`{{captcha_answer}}` dan `{{token}}` terisi otomatis.
-- Ganti `baseUrl` bila backend berjalan di host/port lain. Untuk database demo baru, gunakan NIP dan 8 digit pertama NIP sebagai password awal; reset password akun sebelum sistem dipakai secara luas.
+- Ganti `baseUrl` bila backend berjalan di host/port lain. Login memakai nomor WhatsApp dan password sementara yang diatur saat akun dibuat.
 
 ### Ringkasan Endpoint
 
@@ -357,7 +357,7 @@ Cara pakai singkat:
 | Method | Endpoint             | Deskripsi                                  | Akses  |
 | ------ | -------------------- | ------------------------------------------ | ------ |
 | GET    | `/api/auth/captcha`  | Buat soal CAPTCHA matematika (sekali pakai) | Publik |
-| POST   | `/api/auth/login`    | Login (NIP + password + CAPTCHA) → JWT      | Publik |
+| POST   | `/api/auth/login`    | Login (nomor WhatsApp + password + CAPTCHA) → JWT | Publik |
 | GET    | `/api/auth/me`       | Profil user + sisa kuota                    | Auth   |
 | PUT    | `/api/auth/password` | Ubah password sendiri                       | Auth   |
 | GET    | `/api/auth/password/history` | Riwayat perubahan password sendiri  | Auth   |
@@ -379,8 +379,8 @@ POST /api/auth/login
 Content-Type: application/json
 
 {
-  "nip": "199401302019021001",
-  "password": "19940130",
+  "nomor_wa": "+6281328665984",
+  "password": "password-sementara",
   "captcha_token": "3Xb9...Pq",
   "captcha_answer": 5
 }
@@ -391,8 +391,8 @@ Content-Type: application/json
   "token": "eyJhbGciOiJIUzI1NiIs...",
   "user": {
     "id": 1,
-    "nip": "199401302019021001",
-    "nama": "JOKO ANWAR",
+    "nomor_wa": "+6281328665984",
+    "nama": "Amri Dwi Hudaya",
     "role": 1,
     "opd": { "kode": "145", "nama": "Diskominfosan" },
     "sisa_kuota_ct": 7
@@ -433,7 +433,7 @@ Setiap perubahan password (dibuat, diubah sendiri, diubah admin, atau direset ad
 | POST   | `/api/pegawai`      | Tambah pegawai               | Admin |
 | PUT    | `/api/pegawai/{id}` | Ubah pegawai                 | Admin |
 | DELETE | `/api/pegawai/{id}` | Hapus pegawai                | Admin |
-| POST   | `/api/pegawai/{id}/reset-password`   | Reset password ke 8 digit pertama NIP | Admin |
+| POST   | `/api/pegawai/{id}/reset-password`   | Reset password ke 8 digit terakhir nomor WA | Admin |
 | GET    | `/api/pegawai/{id}/password-history` | Riwayat password pegawai              | Admin |
 
 #### 📝 Cuti
@@ -497,40 +497,33 @@ Seeder menyediakan data awal untuk pengujian:
 
 - **OPD**: 145 Diskominfosan, 147 Dinas Kesehatan, 164 Disdikpora, 159 Dinas Pemadam Kebakaran dan Penyelamatan.
 - **Jenis Cuti**: CT, CS, CAP, CB, CM sesuai tabel [Jenis Cuti](#-jenis-cuti).
-- **13 pegawai seed**: login memakai **NIP** dan password awal berupa 8 digit pertama NIP. Ganti password tiap akun sebelum dipakai pengguna.
+- **18 akun WhatsApp** pada OPD 145: login memakai nomor WhatsApp dan password sementara yang diatur saat seed. Ganti password tiap akun setelah login pertama.
 - **Kuota cuti**: kuota tahunan CT = 12, CB = 40, CM = 90 untuk tahun berjalan, dengan `terpakai` awal sesuai data seeder.
 
-### Akun Demo
+### Akun Awal OPD Informatika
 
-| NIP (username) | Password awal | Nama | OPD | Role |
-| -------------- | ------------- | ---- | --- | ---- |
-| `199401302019021001` | `19940130` | JOKO ANWAR | 145 | Admin Kepegawaian |
-| `199110312019021003` | `19911031` | ROBY DARWIS | 145 | Pegawai |
-| `199410282010011003` | `19941028` | SUTIKNO | 147 | Admin Kepegawaian |
-| `199710042019021001` | `19971004` | CANDRA AJI | 147 | Pegawai |
-| `199905272019032011` | `19990527` | SITI ROHANA | 164 | Admin Kepegawaian |
-| `199202062020122017` | `19920206` | MAHMUD | 164 | Pegawai |
-| `199508172020121001` | `19950817` | AGUS SANTOSO | 159 | Admin Kepegawaian |
-| `199603122021012002` | `19960312` | RINA WIJAYA | 159 | Pegawai |
+| Nomor WhatsApp (login) | Nama | OPD | Role |
+| ---------------------- | ---- | --- | ---- |
+| `+6282134402383` | Amirul Putra Justicia | 145 | Admin Kepegawaian |
+| `+6281328665984` | Amri Dwi Hudaya | 145 | Admin Kepegawaian |
+| `+6281277652477` | Aditya Gusti Mandala Putra | 145 | Pegawai |
+| `+6282238406517` | Alif Dewantoro | 145 | Pegawai |
+| `+6282213247456` | Arief Budi Prasetyo | 145 | Pegawai |
+| `+6285155012387` | Sipatanjana | 145 | Pegawai |
+| `+628122640175` | Berlian Rezki Wijayanti | 145 | Pegawai |
+| `+62895380607760` | Binta Wahyu Wicaksono | 145 | Pegawai |
+| `+6282247776646` | Muhammad Ilham Pradanto | 145 | Pegawai |
+| `+6281327023563` | Muhammad Farhan Juna | 145 | Pegawai |
+| `+6285172342403` | Anggin Megantara | 145 | Pegawai |
+| `+6281903874977` | Dzikri Noval Saputra | 145 | Pegawai |
+| `+6287871882002` | Felda Putri Widya Rachmawati | 145 | Pegawai |
+| `+6289674555439` | Yuda Nur Fadillah | 145 | Pegawai |
+| `+6282233229091` | Ahilla Haffat Kammala | 145 | Pegawai |
+| `+6285177116077` | Lussy Ilka Sukmawati | 145 | Pegawai |
+| `+6282132588958` | Al Hazir Akbar | 145 | Pegawai |
+| `+6282220945823` | Dian Ghazy Alfuadi | 145 | Pegawai |
 
-Menjalankan seeder (manual, setelah migrasi):
-
-```bash
-# Linux/macOS (ganti <password-database> sesuai DB_PASSWORD di .env)
-psql -h localhost -p 5432 -U postgres -d cutiapps -f backend/seeders/001_seed.sql
-
-# Windows PowerShell
-$env:PGPASSWORD='<password-database>'
-psql -h 127.0.0.1 -p 5432 -U postgres -d cutiapps -f backend/seeders/001_seed.sql
-```
-
-Jika database berjalan lewat Docker Compose (port host `5433`):
-
-```bash
-docker exec -i cutiapps_db psql -U postgres -d cutiapps < backend/seeders/001_seed.sql
-```
-
-Seeder juga dijalankan otomatis oleh service `seeder` pada `docker compose up`.
+Seeder lokal menjalankan referensi, data demo lama (dinonaktifkan), dan 18 akun nomor WA. Isi `INITIAL_PASSWORD` pada `.env`, lalu jalankan `docker compose --profile local-db up -d`.
 
 ---
 
@@ -545,7 +538,7 @@ Seeder juga dijalankan otomatis oleh service `seeder` pada `docker compose up`.
 
 ### 1) Backend
 
-Untuk PostgreSQL terkelola seperti Neon, set `DATABASE_URL` di `.env` root repo. URL ini dipakai langsung oleh backend, termasuk opsi TLS (`sslmode=require`). Jangan commit `.env`. Migrasikan skema dengan `docker compose --profile cloud-db run --rm migrate-cloud`; seeder demo tidak dijalankan otomatis pada database cloud. Jika ingin data demo, jalankan `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/seeders/001_seed.sql` secara sadar. Untuk database lokal, kosongkan `DATABASE_URL` dan gunakan `docker compose --profile local-db up -d`.
+Untuk PostgreSQL terkelola seperti Neon, isi `DATABASE_URL` dan `INITIAL_PASSWORD` pada `.env` root repo. `INITIAL_PASSWORD` dipakai bersama untuk 18 akun awal; setelah login, setiap pegawai sebaiknya menggantinya. URL dipakai langsung oleh backend, termasuk TLS (`sslmode=require`). Jangan commit `.env`. File Compose cloud berdiri sendiri agar tidak meminta konfigurasi database lokal. Migrasikan skema dengan `docker compose -f docker-compose.cloud.yml run --rm migrate-cloud`, lalu isi akun awal dengan `docker compose -f docker-compose.cloud.yml run --rm seed-cloud`. Untuk database lokal, `docker compose --profile local-db up -d` menjalankan migrasi dan seed.
 
 **Dengan Go-Task (disarankan):**
 
@@ -590,7 +583,7 @@ Frontend berjalan di `http://localhost:3000`.
 
 ### Struktur `docker-compose.yml`
 
-Service: `db` (PostgreSQL lokal, profil `local-db`), `migrate` dan `seeder` (profil `local-db`), `migrate-cloud` (profil `cloud-db`), `swagger` (Swagger UI), `backend` (Go), `frontend` (Next.js).
+Service utama: `db` (PostgreSQL lokal, profil `local-db`), `migrate` dan `seeder` (profil `local-db`), `swagger` (Swagger UI), `backend` (Go), `frontend` (Next.js). `docker-compose.cloud.yml` menyediakan `migrate-cloud` dan `seed-cloud` untuk Neon.
 
 Seluruh service hanya di-bind ke `127.0.0.1`. Database dapat diakses dari host pada `localhost:5433` (port host diatur `DB_PORT`, dipilih 5433 agar tidak bentrok dengan PostgreSQL lokal di 5432).
 
@@ -646,6 +639,7 @@ docker compose ps               # status service
 ```env
 APP_PORT=8080
 DATABASE_URL=
+INITIAL_PASSWORD=<password-sementara-minimal-8-karakter>
 DB_HOST=localhost
 DB_PORT=5432
 DB_USER=postgres

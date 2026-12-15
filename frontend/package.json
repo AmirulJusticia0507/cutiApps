@@ -10,7 +10,8 @@
   "dependencies": {
     "next": "16.5.1",
     "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "sweetalert2": "^11.26.28"
   },
   "devDependencies": {
     "@types/node": "20.14.10",

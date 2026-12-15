@@ -3,6 +3,8 @@ package handler
 import (
 	"database/sql"
 	"net/http"
+	"strings"
+	"unicode"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
@@ -25,7 +27,7 @@ func NewAuthHandler(p *repository.PegawaiRepo, h *repository.PasswordHistoryRepo
 }
 
 type loginRequest struct {
-	NIP           string `json:"nip" binding:"required"`
+	NomorWA       string `json:"nomor_wa" binding:"required"`
 	Password      string `json:"password" binding:"required"`
 	CaptchaToken  string `json:"captcha_token" binding:"required"`
 	CaptchaAnswer *int   `json:"captcha_answer" binding:"required"`
@@ -45,7 +47,7 @@ func (h *AuthHandler) Captcha(c *gin.Context) {
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req loginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Error(c, http.StatusBadRequest, "NIP, password, dan CAPTCHA wajib diisi")
+		httpx.Error(c, http.StatusBadRequest, "nomor WA, password, dan CAPTCHA wajib diisi")
 		return
 	}
 	if !h.captcha.Verify(req.CaptchaToken, *req.CaptchaAnswer) {
@@ -53,9 +55,14 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	p, err := h.pegawai.FindByNIP(c.Request.Context(), req.NIP)
+	nomorWA := normalizeWhatsApp(req.NomorWA)
+	if len(nomorWA) < 11 || len(nomorWA) > 16 {
+		httpx.Error(c, http.StatusBadRequest, "format nomor WA tidak valid")
+		return
+	}
+	p, err := h.pegawai.FindByNomorWA(c.Request.Context(), nomorWA)
 	if err == sql.ErrNoRows {
-		httpx.Error(c, http.StatusUnauthorized, "NIP atau password salah")
+		httpx.Error(c, http.StatusUnauthorized, "nomor WA atau password salah")
 		return
 	}
 	if err != nil {
@@ -69,7 +76,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	}
 
 	if bcrypt.CompareHashAndPassword([]byte(p.PasswordHash), []byte(req.Password)) != nil {
-		httpx.Error(c, http.StatusUnauthorized, "NIP atau password salah")
+		httpx.Error(c, http.StatusUnauthorized, "nomor WA atau password salah")
 		return
 	}
 
@@ -80,6 +87,23 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	}
 
 	httpx.OK(c, http.StatusOK, gin.H{"token": token, "user": p})
+}
+
+func normalizeWhatsApp(raw string) string {
+	var digits strings.Builder
+	for _, r := range strings.TrimSpace(raw) {
+		if unicode.IsDigit(r) {
+			digits.WriteRune(r)
+		}
+	}
+	value := digits.String()
+	value = strings.TrimPrefix(value, "00")
+	if strings.HasPrefix(value, "0") {
+		value = "62" + strings.TrimLeft(value, "0")
+	} else if !strings.HasPrefix(value, "62") {
+		value = "62" + value
+	}
+	return "+" + value
 }
 
 // Me: GET /api/auth/me
@@ -118,8 +142,8 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		httpx.Error(c, http.StatusBadRequest, "password lama dan password baru wajib diisi")
 		return
 	}
-	if len(req.PasswordBaru) < 8 {
-		httpx.Error(c, http.StatusBadRequest, "password baru minimal 8 karakter")
+	if strings.TrimSpace(req.PasswordBaru) == "" {
+		httpx.Error(c, http.StatusBadRequest, "password baru wajib diisi")
 		return
 	}
 	if req.PasswordBaru == req.PasswordLama {

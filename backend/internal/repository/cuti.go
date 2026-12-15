@@ -15,7 +15,7 @@ type CutiRepo struct{ db *sql.DB }
 func NewCutiRepo(db *sql.DB) *CutiRepo { return &CutiRepo{db: db} }
 
 const cutiSelect = `
-SELECT c.id, c.pegawai_id, p.nip, p.nama, c.opd_id,
+SELECT c.id, c.pegawai_id, COALESCE(p.nip, ''), COALESCE(p.nomor_wa, ''), p.nama, c.opd_id,
        o.id, o.kode, o.nama,
        jc.id, jc.kode, jc.nama, jc.kuota_tahunan, jc.potong_kuota, jc.metode_hitung, jc.wajib_lampiran,
        to_char(c.tanggal_awal,'YYYY-MM-DD'), to_char(c.tanggal_akhir,'YYYY-MM-DD'),
@@ -41,7 +41,7 @@ func scanCuti(sc interface{ Scan(...any) error }) (model.Cuti, error) {
 	var lampiran string
 
 	err := sc.Scan(
-		&c.ID, &c.PegawaiID, &c.NIP, &c.NamaPegawai, &c.OPDID,
+		&c.ID, &c.PegawaiID, &c.NIP, &c.NomorWA, &c.NamaPegawai, &c.OPDID,
 		&o.ID, &o.Kode, &o.Nama,
 		&j.ID, &j.Kode, &j.Nama, &j.KuotaTahunan, &j.PotongKuota, &j.MetodeHitung, &j.WajibLampiran,
 		&c.TanggalAwal, &c.TanggalAkhir,
@@ -376,7 +376,7 @@ func (r *CutiRepo) RingkasanTransaksiKuota(ctx context.Context, pegawaiID int, k
 	ringkasan.Sisa = service.SisaKuota(ringkasan.Kuota, ringkasan.Terpakai)
 
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT tk.id, tk.pegawai_id, p.nip, p.nama,
+		`SELECT tk.id, tk.pegawai_id, COALESCE(p.nip, ''), COALESCE(p.nomor_wa, ''), p.nama,
 		        tk.jenis_cuti_id, jc.kode, jc.nama,
 		        tk.tahun, tk.jenis_transaksi, tk.perubahan_hari, tk.keterangan,
 		        tk.cuti_id,
@@ -407,7 +407,7 @@ func (r *CutiRepo) RingkasanTransaksiKuota(ctx context.Context, pegawaiID int, k
 		var tanggalAwal, tanggalAkhir, createdAt sql.NullString
 		var jumlahHari sql.NullInt64
 		if err := rows.Scan(
-			&transaksi.ID, &transaksi.PegawaiID, &transaksi.NIP, &transaksi.NamaPegawai,
+			&transaksi.ID, &transaksi.PegawaiID, &transaksi.NIP, &transaksi.NomorWA, &transaksi.NamaPegawai,
 			&transaksi.JenisCutiID, &transaksi.KodeJenisCuti, &transaksi.NamaJenisCuti,
 			&transaksi.Tahun, &transaksi.JenisTransaksi, &transaksi.PerubahanHari, &transaksi.Keterangan,
 			&cutiID, &tanggalAwal, &tanggalAkhir, &jumlahHari, &transaksi.AlasanCuti, &createdAt,

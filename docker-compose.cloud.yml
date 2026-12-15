@@ -1,0 +1,27 @@
+services:
+  migrate-cloud:
+    image: migrate/migrate:v4.17.0
+    volumes:
+      - ./backend/migrations:/migrations:ro
+    command:
+      - "-path"
+      - "/migrations"
+      - "-database"
+      - "${DATABASE_URL:?DATABASE_URL wajib diisi untuk migrasi cloud}"
+      - "up"
+    restart: "no"
+
+  seed-cloud:
+    image: postgres:16-alpine
+    entrypoint: ["psql"]
+    environment:
+      INITIAL_PASSWORD: ${INITIAL_PASSWORD:?INITIAL_PASSWORD wajib diisi untuk seed cloud}
+    volumes:
+      - ./backend/seeders:/seeders:ro
+    command:
+      - "${DATABASE_URL:?DATABASE_URL wajib diisi untuk seed cloud}"
+      - "-v"
+      - "ON_ERROR_STOP=1"
+      - "-f"
+      - "/seeders/002_seed_whatsapp.sql"
+    restart: "no"
