@@ -31,10 +31,61 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
+// Ekstensi browser "Fusion Text Generator" menyuntikkan node Vue ke dalam <body>
+// sebelum React hydrate sehingga memicu hydration mismatch. `suppressHydrationWarning`
+// hanya menangani atribut pada elemen, bukan node anak tambahan, jadi node ekstensi
+// dibersihkan lebih dulu sebelum hydration berjalan.
+const EXTENSION_NODE_CLEANUP = `
+(function () {
+  try {
+    var selector = '#fusion-text-generator, .fusion-scope[data-v-app]';
+    function isExtensionNode(node) {
+      return node && node.nodeType === 1 && node.matches && node.matches(selector);
+    }
+    function clean(root) {
+      if (isExtensionNode(root)) { root.remove(); return; }
+      if (root && root.querySelectorAll) {
+        root.querySelectorAll(selector).forEach(function (el) { el.remove(); });
+      }
+    }
+    function cleanAdded(node) {
+      if (!node || node.nodeType !== 1) return;
+      if (isExtensionNode(node)) { node.remove(); return; }
+      if (node.querySelectorAll) {
+        node.querySelectorAll(selector).forEach(function (el) { el.remove(); });
+      }
+    }
+    function start() {
+      clean(document);
+      if (typeof MutationObserver === 'undefined') return;
+      var observer = new MutationObserver(function (mutations) {
+        for (var i = 0; i < mutations.length; i++) {
+          var added = mutations[i].addedNodes;
+          for (var j = 0; j < added.length; j++) {
+            cleanAdded(added[j]);
+          }
+        }
+      });
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+      window.addEventListener('load', function () {
+        setTimeout(function () { clean(document); observer.disconnect(); }, 5000);
+      }, { once: true });
+    }
+    start();
+  } catch (e) {}
+})();
+`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id">
-      <body className="min-h-screen bg-slate-50 text-slate-800 antialiased">
+    <html lang="id" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: EXTENSION_NODE_CLEANUP }} />
+      </head>
+      <body
+        className="min-h-screen bg-slate-50 text-slate-800 antialiased"
+        suppressHydrationWarning
+      >
         <AuthProvider>{children}</AuthProvider>
         <ServiceWorkerRegister />
       </body>
