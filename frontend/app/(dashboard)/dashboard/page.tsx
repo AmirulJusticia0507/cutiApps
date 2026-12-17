@@ -95,6 +95,13 @@ export default function DashboardPage() {
               <p className="mt-3 text-2xl font-semibold tabular-nums text-slate-900">
                 {item.total_pengajuan} <span className="text-sm font-normal text-slate-500">pengajuan</span>
               </p>
+              <p className="mt-1 text-sm font-medium text-sky-700">
+                {item.potong_kuota
+                  ? item.kuota_tahunan > 0
+                    ? `Kuota ${item.kuota_tahunan} hari per pegawai/tahun`
+                    : 'Kuota belum ditentukan'
+                  : 'Tidak memotong kuota'}
+              </p>
               <p className="mt-1 text-sm text-slate-500">{item.hari_disetujui} hari cuti disetujui</p>
               <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
                 <span>Menunggu {item.menunggu_verifikasi}</span>

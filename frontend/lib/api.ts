@@ -114,6 +114,8 @@ export type RingkasanCutiPerJenis = {
   jenis_cuti_id: number;
   kode_jenis_cuti: string;
   nama_jenis_cuti: string;
+  kuota_tahunan: number;
+  potong_kuota: boolean;
   total_pengajuan: number;
   menunggu_verifikasi: number;
   disetujui: number;

@@ -949,6 +949,8 @@ paths:
                     jenis_cuti_id: { type: integer }
                     kode_jenis_cuti: { type: string }
                     nama_jenis_cuti: { type: string }
+                    kuota_tahunan: { type: integer }
+                    potong_kuota: { type: boolean }
                     total_pengajuan: { type: integer }
                     menunggu_verifikasi: { type: integer }
                     disetujui: { type: integer }

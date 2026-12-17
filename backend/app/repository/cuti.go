@@ -20,7 +20,7 @@ func NewCutiRepo(db *sql.DB) *CutiRepo { return &CutiRepo{db: db} }
 
 func (r *CutiRepo) RingkasanPerJenis(ctx context.Context, opdID, pegawaiID int) ([]model.RingkasanCutiPerJenis, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT jc.id, jc.kode, jc.nama,
+		`SELECT jc.id, jc.kode, jc.nama, jc.kuota_tahunan, jc.potong_kuota,
 		        COUNT(c.id)::integer,
 		        COUNT(c.id) FILTER (WHERE c.status=1)::integer,
 		        COUNT(c.id) FILTER (WHERE c.status=2)::integer,
@@ -41,6 +41,7 @@ func (r *CutiRepo) RingkasanPerJenis(ctx context.Context, opdID, pegawaiID int) 
 		var item model.RingkasanCutiPerJenis
 		if err := rows.Scan(
 			&item.JenisCutiID, &item.KodeJenisCuti, &item.NamaJenisCuti,
+			&item.KuotaTahunan, &item.PotongKuota,
 			&item.TotalPengajuan, &item.MenungguVerifikasi, &item.Disetujui, &item.Ditolak, &item.HariDisetujui,
 		); err != nil {
 			return nil, err
