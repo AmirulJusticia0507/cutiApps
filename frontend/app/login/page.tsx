@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { notify } from '@/lib/notify';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 type Captcha = { question: string; token: string };
 
@@ -60,6 +61,7 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
+      <div className="fixed right-4 top-4 z-20"><ThemeToggle /></div>
       {/* Panel brand */}
       <div className="relative hidden overflow-hidden bg-gradient-to-br from-sky-700 via-sky-600 to-indigo-700 p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div>

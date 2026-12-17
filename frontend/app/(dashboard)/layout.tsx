@@ -9,17 +9,31 @@ import { opdLabel, opdSingkatan, ROLE_ADMIN, roleLabel } from '@/lib/format';
 import InstallAppButton from '@/components/InstallAppButton';
 import { ChangePasswordModal } from '@/components/ChangePasswordModal';
 import { PasswordHistoryModal } from '@/components/PasswordHistoryModal';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
-type NavItem = { href: string; label: string; icon: string; adminOnly?: boolean };
+type NavIconName = 'dashboard' | 'leave' | 'attendance' | 'check' | 'people' | 'report';
+type NavItem = { href: string; label: string; icon: NavIconName; adminOnly?: boolean };
 
 const NAV: NavItem[] = [
-  { href: '/dashboard', label: 'Dashboard', icon: '🏠' },
-  { href: '/pengajuan', label: 'Pengajuan Cuti', icon: '📝' },
-  { href: '/absensi', label: 'Presensi', icon: '📍' },
-  { href: '/verifikasi', label: 'Verifikasi Cuti', icon: '✅', adminOnly: true },
-  { href: '/pegawai', label: 'Master Pegawai', icon: '👥', adminOnly: true },
-  { href: '/laporan', label: 'Laporan Cuti', icon: '📊' },
+  { href: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
+  { href: '/pengajuan', label: 'Pengajuan Cuti', icon: 'leave' },
+  { href: '/absensi', label: 'Presensi', icon: 'attendance' },
+  { href: '/verifikasi', label: 'Verifikasi Cuti', icon: 'check', adminOnly: true },
+  { href: '/pegawai', label: 'Master Pegawai', icon: 'people', adminOnly: true },
+  { href: '/laporan', label: 'Laporan Cuti', icon: 'report' },
 ];
+
+function NavIcon({ name }: { name: NavIconName }) {
+  const paths: Record<NavIconName, React.ReactNode> = {
+    dashboard: <><rect x="3" y="3" width="8" height="8" rx="1.5" /><rect x="13" y="3" width="8" height="5" rx="1.5" /><rect x="13" y="10" width="8" height="11" rx="1.5" /><rect x="3" y="13" width="8" height="8" rx="1.5" /></>,
+    leave: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h8" /></>,
+    attendance: <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>,
+    check: <><path d="m9 12 2 2 4-4" /><circle cx="12" cy="12" r="9" /></>,
+    people: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="10" cy="7" r="4" /><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,
+    report: <><path d="M3 3v18h18" /><path d="m7 14 4-4 4 4 6-7" /></>,
+  };
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px] shrink-0">{paths[name]}</svg>;
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
@@ -79,7 +93,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <span>{item.icon}</span>
+                <NavIcon name={item.icon} />
                 {item.label}
               </Link>
             );
@@ -112,7 +126,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {opdSingkatan(user.opd)}
           </div>
 
-          <div className="relative ml-auto">
+          <div className="ml-auto flex items-center gap-3">
+            <ThemeToggle compact />
+            <div className="relative">
             <button
               onClick={() => setProfileOpen((v) => !v)}
               className="flex items-center gap-3 rounded-full py-1 pl-1 pr-3 transition hover:bg-slate-100"
@@ -163,6 +179,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </button>
               </div>
             )}
+            </div>
           </div>
         </header>
 
