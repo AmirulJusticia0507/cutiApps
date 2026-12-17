@@ -688,7 +688,7 @@ paths:
   /kuota/reset:
     post:
       tags: [Cuti]
-      summary: Reset pemakaian kuota CT seluruh pegawai aktif berakun WhatsApp pada OPD admin
+      summary: Reset pemakaian semua jenis kuota cuti pegawai aktif berakun WhatsApp pada OPD admin
       security:
         - bearerAuth: []
       requestBody:
@@ -697,11 +697,16 @@ paths:
           application/json:
             schema:
               type: object
-              required: [tahun]
+              required: [tahun, pegawai_ids]
               properties:
                 tahun:
                   type: integer
                   example: 2027
+                pegawai_ids:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: integer
       responses:
         '200':
           description: Kuota berhasil direset dan transaksi penyesuaian dicatat.

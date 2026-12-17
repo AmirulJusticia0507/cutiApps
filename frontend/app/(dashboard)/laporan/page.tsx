@@ -16,6 +16,7 @@ export default function LaporanPage() {
 
   const [jenis, setJenis] = useState<JenisCuti[]>([]);
   const [pegawaiList, setPegawaiList] = useState<Pegawai[]>([]);
+  const pegawaiWAaktif = pegawaiList.filter((pegawai) => pegawai.aktif && pegawai.nomor_wa);
   const [list, setList] = useState<CutiList | null>(null);
   const [loading, setLoading] = useState(true);
   const [ringkasanKuota, setRingkasanKuota] = useState<RingkasanKuota | null>(null);
@@ -23,6 +24,8 @@ export default function LaporanPage() {
   const [kuotaYear, setKuotaYear] = useState<number | null>(null);
   const [resetYear, setResetYear] = useState(new Date().getFullYear());
   const [resettingQuota, setResettingQuota] = useState(false);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetPegawaiIDs, setResetPegawaiIDs] = useState<number[]>([]);
   const [kuotaRefresh, setKuotaRefresh] = useState(0);
   const [selectedCuti, setSelectedCuti] = useState<Cuti | null>(null);
 
@@ -78,11 +81,13 @@ export default function LaporanPage() {
     await load();
   }
 
-  async function resetAllQuota() {
-    if (resettingQuota) return;
+  async function resetSelectedQuota() {
+    if (resettingQuota || resetPegawaiIDs.length === 0) return;
+    const selectedNames = pegawaiWAaktif.filter((pegawai) => resetPegawaiIDs.includes(pegawai.id)).map((pegawai) => pegawai.nama);
+    const namaTerpilih = selectedNames.length <= 3 ? selectedNames.join(', ') : `${selectedNames.slice(0, 3).join(', ')} dan ${selectedNames.length - 3} lainnya`;
     const confirmed = await confirmAction(
-      `Reset kuota CT tahun ${resetYear}?`,
-      `Pemakaian CT tahun ${resetYear} semua pegawai aktif bernomor WhatsApp di OPD Anda akan dikembalikan ke 0. Pengajuan yang disetujui tetap ada, tetapi pemakaiannya tidak lagi mengurangi saldo tahun ini. Riwayat reset tetap dicatat.`,
+      `Reset semua kuota cuti tahun ${resetYear}?`,
+      `Kuota semua jenis cuti yang memotong kuota akan dipulihkan untuk ${namaTerpilih}. Pengajuan yang disetujui tetap ada, tetapi pemakaiannya tidak lagi mengurangi saldo tahun ${resetYear}.`,
       'Ya, reset kuota',
     );
     if (!confirmed) return;
@@ -90,9 +95,11 @@ export default function LaporanPage() {
     try {
       const result = await api<{ tahun: number; pegawai_diproses: number }>('/kuota/reset', {
         method: 'POST',
-        body: { tahun: resetYear },
+        body: { tahun: resetYear, pegawai_ids: resetPegawaiIDs },
       });
       await notify('success', 'Kuota berhasil direset', `${result.pegawai_diproses} pegawai diproses untuk tahun ${result.tahun}.`);
+      setResetModalOpen(false);
+      setResetPegawaiIDs([]);
       setKuotaRefresh((value) => value + 1);
       await load();
     } catch (error) {
@@ -327,8 +334,8 @@ export default function LaporanPage() {
               Reset semua pegawai untuk tahun
               <input type="number" min={1900} max={9999} value={resetYear} onChange={(event) => setResetYear(Number(event.target.value))} className="mt-1 block w-28 rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-900" />
             </label>
-            <button type="button" onClick={resetAllQuota} disabled={resettingQuota || resetYear < 1900 || resetYear > 9999} className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">
-              {resettingQuota ? 'Mereset…' : 'Reset kuota CT'}
+            <button type="button" onClick={() => setResetModalOpen(true)} disabled={resettingQuota || resetYear < 1900 || resetYear > 9999} className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">
+              Reset semua kuota
             </button>
           </div>}
         </div>
@@ -415,6 +422,44 @@ export default function LaporanPage() {
           </>
         )}
       </section>
+
+      <Modal open={resetModalOpen} title={`Reset Kuota Cuti ${resetYear}`} onClose={() => setResetModalOpen(false)}>
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600">Pilih pegawai yang kuotanya akan direset. Semua jenis cuti yang memotong kuota akan dikembalikan ke saldo penuh untuk tahun pilihan.</p>
+          <label className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-700">
+            <input
+              type="checkbox"
+              checked={pegawaiWAaktif.length > 0 && resetPegawaiIDs.length === pegawaiWAaktif.length}
+              onChange={(event) => setResetPegawaiIDs(event.target.checked ? pegawaiWAaktif.map((pegawai) => pegawai.id) : [])}
+              className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+            />
+            Pilih semua pegawai aktif
+          </label>
+          <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+            {pegawaiWAaktif.map((pegawai) => (
+              <label key={pegawai.id} className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm hover:bg-slate-50">
+                <input
+                  type="checkbox"
+                  checked={resetPegawaiIDs.includes(pegawai.id)}
+                  onChange={(event) => setResetPegawaiIDs((current) => event.target.checked ? [...current, pegawai.id] : current.filter((id) => id !== pegawai.id))}
+                  className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium text-slate-800">{pegawai.nama}</span>
+                  <span className="block text-xs text-slate-500">{pegawai.nomor_wa}</span>
+                </span>
+              </label>
+            ))}
+            {pegawaiWAaktif.length === 0 && <p className="px-3 py-6 text-center text-sm text-slate-500">Tidak ada pegawai aktif dengan nomor WhatsApp.</p>}
+          </div>
+          <div className="flex items-center justify-between border-t border-slate-100 pt-3">
+            <span className="text-sm text-slate-500">{resetPegawaiIDs.length} pegawai dipilih</span>
+            <button type="button" onClick={resetSelectedQuota} disabled={resettingQuota || resetPegawaiIDs.length === 0} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50">
+              {resettingQuota ? 'Mereset…' : 'Reset kuota terpilih'}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={!!selectedCuti} title="Detail Pengajuan Cuti" onClose={() => setSelectedCuti(null)}>
         {selectedCuti && <div className="space-y-4">

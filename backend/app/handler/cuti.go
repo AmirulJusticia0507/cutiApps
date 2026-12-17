@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -145,21 +146,26 @@ func (h *CutiHandler) KuotaTransaksi(c *gin.Context) {
 	httpx.OK(c, http.StatusOK, ringkasan)
 }
 
-// ResetKuota: POST /api/kuota/reset — reset CT untuk pegawai aktif berakun WhatsApp pada OPD admin.
+// ResetKuota: POST /api/kuota/reset — reset semua kuota pegawai aktif berakun WhatsApp pada OPD admin.
 func (h *CutiHandler) ResetKuota(c *gin.Context) {
 	claims, _ := middleware.Claims(c)
 	var request struct {
-		Tahun int `json:"tahun"`
+		Tahun      int   `json:"tahun"`
+		PegawaiIDs []int `json:"pegawai_ids"`
 	}
-	if err := c.ShouldBindJSON(&request); err != nil || request.Tahun < 1900 || request.Tahun > 9999 {
-		httpx.Error(c, http.StatusBadRequest, "tahun tidak valid")
+	if err := c.ShouldBindJSON(&request); err != nil || request.Tahun < 1900 || request.Tahun > 9999 || len(request.PegawaiIDs) == 0 {
+		httpx.Error(c, http.StatusBadRequest, "tahun dan pegawai yang dipilih wajib valid")
 		return
 	}
 
-	jumlah, err := h.repo.ResetKuotaCT(c.Request.Context(), claims.OPDID, request.Tahun, claims.PegawaiID)
+	jumlah, err := h.repo.ResetKuotaCuti(c.Request.Context(), claims.OPDID, request.Tahun, claims.PegawaiID, request.PegawaiIDs)
 	if err != nil {
-		log.Printf("gagal reset kuota CT tahun %d OPD %d: %v", request.Tahun, claims.OPDID, err)
-		httpx.Error(c, http.StatusInternalServerError, "gagal mereset kuota cuti tahunan")
+		if errors.Is(err, repository.ErrPegawaiResetKuotaTidakValid) {
+			httpx.Error(c, http.StatusBadRequest, "pilihan pegawai tidak valid atau di luar OPD Anda")
+			return
+		}
+		log.Printf("gagal reset kuota cuti tahun %d OPD %d: %v", request.Tahun, claims.OPDID, err)
+		httpx.Error(c, http.StatusInternalServerError, "gagal mereset kuota cuti")
 		return
 	}
 	httpx.OK(c, http.StatusOK, gin.H{"tahun": request.Tahun, "pegawai_diproses": jumlah})
