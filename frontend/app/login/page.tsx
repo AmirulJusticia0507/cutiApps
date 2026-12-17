@@ -6,6 +6,8 @@ import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { notify } from '@/lib/notify';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { getPasskey } from '@/lib/passkey';
+import type { User } from '@/lib/api';
 
 type Captcha = { question: string; token: string };
 
@@ -17,7 +19,7 @@ function localWhatsAppSuffix(value: string) {
 }
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, acceptSession } = useAuth();
   const router = useRouter();
   const [nomorWA, setNomorWA] = useState('');
   const [pakaiKodeNegara, setPakaiKodeNegara] = useState(false);
@@ -25,6 +27,7 @@ export default function LoginPage() {
   const [captcha, setCaptcha] = useState<Captcha | null>(null);
   const [captchaAnswer, setCaptchaAnswer] = useState('');
   const [loading, setLoading] = useState(false);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
 
   const refreshCaptcha = useCallback(async () => {
     setCaptchaAnswer('');
@@ -56,6 +59,30 @@ export default function LoginPage() {
       void refreshCaptcha();
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function onPasskeyLogin() {
+    if (!nomorWA.trim()) {
+      await notify('warning', 'Nomor WA diperlukan', 'Isi nomor WhatsApp yang sudah didaftarkan passkey.');
+      return;
+    }
+    setPasskeyLoading(true);
+    try {
+      const nomorLogin = pakaiKodeNegara ? nomorWA.trim() : `08${nomorWA}`;
+      const challenge = await api<{ session_id: string; options: { publicKey: Record<string, unknown> } }>('/auth/passkey/login/options', {
+        method: 'POST', body: { nomor_wa: nomorLogin },
+      });
+      const credential = await getPasskey(challenge.options);
+      const result = await api<{ token: string; user: User }>('/auth/passkey/login/verify', {
+        method: 'POST', headers: { 'X-Passkey-Session': challenge.session_id }, body: credential,
+      });
+      acceptSession(result.token, result.user);
+      router.replace('/dashboard');
+    } catch (err) {
+      await notify('error', 'Login passkey gagal', err instanceof Error ? err.message : 'Pastikan passkey terdaftar pada perangkat Anda.');
+    } finally {
+      setPasskeyLoading(false);
     }
   }
 
@@ -154,11 +181,25 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || passkeyLoading}
             className="mt-6 w-full rounded-lg bg-sky-600 px-4 py-2.5 font-semibold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? 'Memproses…' : 'Masuk'}
           </button>
+
+          <button
+            type="button"
+            onClick={() => void onPasskeyLogin()}
+            disabled={loading || passkeyLoading || !nomorWA.trim()}
+            className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-semibold text-slate-700 transition hover:border-sky-300 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5 text-sky-700" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 11a2.25 2.25 0 1 0 0 4.5A2.25 2.25 0 0 0 12 11Z" />
+              <path d="M7.5 10.5a4.5 4.5 0 0 1 9 0v4.25a6.75 6.75 0 0 1-2.25 5.05M5.25 12v2.75a9 9 0 0 0 1.5 5M18.75 12v2.75M9 5.25a6 6 0 0 1 8.25 1.5M6.75 6.75a7.5 7.5 0 0 0-2.25 5.1" />
+            </svg>
+            {passkeyLoading ? 'Menunggu konfirmasi perangkat…' : 'Masuk dengan passkey / biometrik'}
+          </button>
+          <p className="mt-2 text-center text-xs text-slate-500">Dapat digunakan dari luar kantor. GPS hanya diperlukan saat presensi.</p>
 
           <p className="mt-6 text-center text-xs text-slate-400">
             Masuk dengan nomor WhatsApp yang terdaftar. Ubah password lewat menu profil setelah masuk.

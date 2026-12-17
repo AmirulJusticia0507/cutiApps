@@ -57,6 +57,7 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 			PasswordHistory: repository.NewPasswordHistoryRepo(db),
 			Presensi:        repository.NewPresensiRepo(db),
 			Security:        repository.NewSecurityRepo(db),
+			Passkey:         repository.NewPasskeyRepo(db),
 		}
 		app = router.New(cfg, mgr, repos)
 	})

@@ -17,6 +17,7 @@ type AuthContextValue = {
   user: User | null;
   loading: boolean;
   login: (nomorWA: string, password: string, captchaToken: string, captchaAnswer: number) => Promise<User>;
+  acceptSession: (token: string, user: User) => void;
   logout: () => void;
   refresh: () => Promise<User | null>;
 };
@@ -73,6 +74,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user;
   }, []);
 
+  const acceptSession = useCallback((token: string, nextUser: User) => {
+    setSession(token, nextUser);
+    setUser(nextUser);
+  }, []);
+
   const logout = useCallback(() => {
     clearSession();
     setUser(null);
@@ -80,8 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, logout, refresh }),
-    [user, loading, login, logout, refresh],
+    () => ({ user, loading, login, acceptSession, logout, refresh }),
+    [user, loading, login, acceptSession, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

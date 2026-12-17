@@ -35,6 +35,7 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 	r.StaticFile("/docs/openapi.yaml", "./docs/openapi.yaml")
 
 	authH := handler.NewAuthHandler(repos.Pegawai, repos.PasswordHistory, mgr, auth.NewCaptchaStore(repos.DB))
+	passkeyH := handler.NewPasskeyHandler(repos.Pegawai, repos.Passkey, mgr, cfg)
 	refH := handler.NewReferensiHandler(repos.Referensi)
 	pegH := handler.NewPegawaiHandler(repos.Pegawai, repos.PasswordHistory)
 	cutiH := handler.NewCutiHandler(repos.Cuti, repos.Pegawai, repos.Referensi, cfg)
@@ -47,11 +48,17 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 		})
 		api.GET("/auth/captcha", authH.Captcha)
 		api.POST("/auth/login", middleware.LoginRateLimitShared(5, 15*time.Minute, repos.Security), authH.Login)
+		api.POST("/auth/passkey/login/options", passkeyH.LoginOptions)
+		api.POST("/auth/passkey/login/verify", middleware.LoginRateLimitShared(5, 15*time.Minute, repos.Security), passkeyH.FinishLogin)
 
 		authed := api.Group("")
 		authed.Use(middleware.Auth(mgr, repos.Pegawai))
 		{
 			authed.GET("/auth/me", authH.Me)
+			authed.GET("/auth/passkeys", passkeyH.Passkeys)
+			authed.POST("/auth/passkeys/registration/options", passkeyH.RegistrationOptions)
+			authed.POST("/auth/passkeys/registration/verify", passkeyH.FinishRegistration)
+			authed.DELETE("/auth/passkeys/:id", passkeyH.DeletePasskey)
 			authed.PUT("/auth/password", authH.ChangePassword)
 			authed.GET("/auth/password/history", authH.History)
 			authed.GET("/attendance/status", presensiH.Status)
@@ -114,4 +121,5 @@ type Repos struct {
 	PasswordHistory *repository.PasswordHistoryRepo
 	Presensi        *repository.PresensiRepo
 	Security        *repository.SecurityRepo
+	Passkey         *repository.PasskeyRepo
 }

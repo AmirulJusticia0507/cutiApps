@@ -8,9 +8,11 @@ import { ROLE_ADMIN } from '@/lib/format';
 import { confirmAction, notify } from '@/lib/notify';
 import { getFaceDescriptor, getHeadPose, startFrontCamera, stopCamera, type HeadPose } from '@/lib/face';
 import { setHariLiburTambahan } from '@/lib/hari-libur';
+import { createPasskey } from '@/lib/passkey';
 
 type Work = 'daftar_wajah' | 'masuk' | 'pulang';
 type Geo = { latitude: number; longitude: number; accuracy_meter: number };
+type PasskeyRecord = { id: string; created_at: string };
 const actionLabel: Record<Work, string> = { daftar_wajah: 'Pendaftaran wajah', masuk: 'Presensi Masuk', pulang: 'Presensi Pulang' };
 const directionLabel: Record<string, string> = { kiri: 'Menoleh ke kiri', kanan: 'Menoleh ke kanan', atas: 'Arahkan wajah ke atas', bawah: 'Arahkan wajah ke bawah', kedip: 'Kedipkan mata' };
 const jakartaTime = (value: string | null | undefined) => value ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) + ' WIB' : 'Belum';
@@ -39,6 +41,8 @@ export default function AbsensiPage() {
   const [holidayName, setHolidayName] = useState('');
   const [holidayKind, setHolidayKind] = useState<'Libur nasional' | 'Cuti bersama'>('Libur nasional');
   const [holidaySaving, setHolidaySaving] = useState(false);
+  const [passkeys, setPasskeys] = useState<PasskeyRecord[]>([]);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
 
   const loadStatus = useCallback(async () => setStatus(await api<PresensiStatus>('/attendance/status')), []);
   const loadOffice = useCallback(async () => {
@@ -60,11 +64,16 @@ export default function AbsensiPage() {
     setHolidays(items);
     setHariLiburTambahan(items);
   }, [user]);
+  const loadPasskeys = useCallback(async () => {
+    if (!user) return;
+    setPasskeys(await api<PasskeyRecord[]>('/auth/passkeys'));
+  }, [user]);
 
   useEffect(() => { loadStatus().catch((e) => notify('error', 'Gagal memuat presensi', e.message)); }, [loadStatus]);
   useEffect(() => { if (isAdmin) loadOffice().catch((e) => notify('error', 'Gagal memuat lokasi kantor', e.message)); }, [isAdmin, loadOffice]);
   useEffect(() => { if (isAdmin) loadAttendance().catch((e) => notify('error', 'Gagal memuat daftar presensi', e.message)); }, [isAdmin, loadAttendance]);
   useEffect(() => { if (user) loadHolidays().catch((e) => notify('error', 'Gagal memuat kalender libur', e.message)); }, [user, loadHolidays]);
+  useEffect(() => { if (user) loadPasskeys().catch((e) => notify('error', 'Gagal memuat passkey', e.message)); }, [user, loadPasskeys]);
   useEffect(() => () => stopCamera(streamRef.current), []);
 
   async function saveOffice(e: React.FormEvent) {
@@ -105,6 +114,28 @@ export default function AbsensiPage() {
       await loadHolidays();
       await notify('success', 'Tanggal libur dihapus', 'Kalender dan perhitungan cuti sudah diperbarui.');
     } catch (error) { await notify('error', 'Gagal menghapus tanggal libur', error instanceof Error ? error.message : 'Silakan coba lagi.'); }
+  }
+
+  async function registerPasskey() {
+    setPasskeyBusy(true);
+    try {
+      const challenge = await api<{ session_id: string; options: { publicKey: Record<string, unknown> } }>('/auth/passkeys/registration/options', { method: 'POST' });
+      const credential = await createPasskey(challenge.options);
+      await api('/auth/passkeys/registration/verify', { method: 'POST', headers: { 'X-Passkey-Session': challenge.session_id }, body: credential });
+      await loadPasskeys();
+      await notify('success', 'Passkey berhasil didaftarkan', 'Passkey ini dapat dipakai untuk login tanpa kata sandi.');
+    } catch (error) {
+      await notify('error', 'Pendaftaran passkey gagal', error instanceof Error ? error.message : 'Coba lagi pada perangkat yang mendukung biometrik atau kunci layar.');
+    } finally { setPasskeyBusy(false); }
+  }
+
+  async function deletePasskey(item: PasskeyRecord) {
+    if (!(await confirmAction('Hapus passkey ini?', 'Anda tidak dapat lagi menggunakan passkey ini untuk masuk.', 'Ya, hapus'))) return;
+    try {
+      await api(`/auth/passkeys/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+      await loadPasskeys();
+      await notify('success', 'Passkey dihapus', 'Passkey tidak lagi dapat digunakan untuk masuk.');
+    } catch (error) { await notify('error', 'Gagal menghapus passkey', error instanceof Error ? error.message : 'Silakan coba lagi.'); }
   }
 
   async function closeCapture() {
@@ -180,6 +211,20 @@ export default function AbsensiPage() {
         </div>
         <p className="text-sm text-slate-500">{dateLabel}</p>
       </header>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Login tanpa kata sandi</p>
+            <h2 className="mt-1 text-lg font-semibold text-slate-900">Passkey perangkat</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">Daftarkan sidik jari, Face ID, Windows Hello, atau PIN kunci layar perangkat ini. Passkey dapat dipakai untuk login dari mana saja; lokasi kantor hanya berlaku untuk presensi.</p>
+          </div>
+          <button type="button" disabled={passkeyBusy} onClick={() => void registerPasskey()} className="rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-800 disabled:opacity-50">{passkeyBusy ? 'Memproses…' : 'Daftarkan passkey'}</button>
+        </div>
+        {passkeys.length > 0 ? <ul className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200">
+          {passkeys.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-sm"><span className="text-slate-700">Passkey · didaftarkan {new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(item.created_at))}</span><button type="button" onClick={() => void deletePasskey(item)} className="text-xs font-semibold text-rose-700 hover:underline">Hapus</button></li>)}
+        </ul> : <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2.5 text-sm text-slate-500">Belum ada passkey terdaftar pada akun ini.</p>}
+      </section>
 
       <section className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
         <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-6">
