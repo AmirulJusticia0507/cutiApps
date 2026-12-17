@@ -25,7 +25,7 @@ func HitungHari(awal, akhir time.Time, metode string) int {
 	for d := awal; !d.After(akhir); d = d.AddDate(0, 0, 1) {
 		if metode == model.HitungHariKerja {
 			wd := d.Weekday()
-			if wd == time.Saturday || wd == time.Sunday {
+			if wd == time.Saturday || wd == time.Sunday || isHariLibur(d) {
 				continue
 			}
 		}

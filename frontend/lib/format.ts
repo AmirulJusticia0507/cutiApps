@@ -1,3 +1,5 @@
+import { hariLiburPada } from './hari-libur';
+
 export const ROLE_ADMIN = 1;
 export const ROLE_PEGAWAI = 2;
 
@@ -103,7 +105,8 @@ export function hitungHari(awal: string, akhir: string, metode: string): number 
   const cursor = new Date(start);
   while (cursor <= end) {
     const day = cursor.getDay();
-    if (metode !== 'hari_kerja' || (day !== 0 && day !== 6)) total += 1;
+    const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+    if (metode !== 'hari_kerja' || (day !== 0 && day !== 6 && !hariLiburPada(key))) total += 1;
     cursor.setDate(cursor.getDate() + 1);
   }
   return total;
