@@ -17,7 +17,7 @@ const cutiApprovalLockNamespace = 112959137
 func NewCutiRepo(db *sql.DB) *CutiRepo { return &CutiRepo{db: db} }
 
 // ResetKuotaCuti memulihkan semua jenis kuota pegawai aktif berakun WhatsApp pada OPD admin.
-func (r *CutiRepo) ResetKuotaCuti(ctx context.Context, opdID, tahun int, requestedIDs []int) (int, error) {
+func (r *CutiRepo) ResetKuotaCuti(ctx context.Context, opdID, actorID, tahun int, requestedIDs []int) (int, error) {
 	if len(requestedIDs) == 0 {
 		return 0, ErrPegawaiResetKuotaTidakValid
 	}
@@ -91,6 +91,7 @@ func (r *CutiRepo) ResetKuotaCuti(ctx context.Context, opdID, tahun int, request
 		return 0, ErrPegawaiResetKuotaTidakValid
 	}
 
+	deletedTransactions := 0
 	for _, pegawaiID := range selectedPegawaiIDs {
 		for _, jenis := range jenisCuti {
 			var kuotaCutiID, terpakai int
@@ -102,17 +103,30 @@ func (r *CutiRepo) ResetKuotaCuti(ctx context.Context, opdID, tahun int, request
 			).Scan(&kuotaCutiID, &terpakai); err != nil {
 				return 0, err
 			}
-			if _, err := tx.ExecContext(ctx,
+			result, err := tx.ExecContext(ctx,
 				`DELETE FROM transaksi_kuota WHERE kuota_cuti_id=$1`, kuotaCutiID,
-			); err != nil {
+			)
+			if err != nil {
 				return 0, err
 			}
+			deleted, err := result.RowsAffected()
+			if err != nil {
+				return 0, err
+			}
+			deletedTransactions += int(deleted)
 			if _, err := tx.ExecContext(ctx,
 				`UPDATE kuota_cuti SET kuota=$1, terpakai=0 WHERE id=$2`, jenis.kuota, kuotaCutiID,
 			); err != nil {
 				return 0, err
 			}
 		}
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO admin_action_logs (opd_id, actor_id, action, target_pegawai_ids, detail)
+		 VALUES ($1, $2, 'reset_kuota', $3, jsonb_build_object('tahun', $4, 'transaksi_dihapus', $5))`,
+		opdID, actorID, selectedPegawaiIDs, tahun, deletedTransactions,
+	); err != nil {
+		return 0, err
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, err
