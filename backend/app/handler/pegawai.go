@@ -2,6 +2,7 @@ package handler
 
 import (
 	"database/sql"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -172,6 +173,10 @@ func (h *PegawaiHandler) Update(c *gin.Context) {
 	if req.Aktif != nil {
 		aktif = *req.Aktif
 	}
+	if id == claims.PegawaiID && (!aktif || req.Role != model.RoleAdmin) {
+		httpx.Error(c, http.StatusBadRequest, "admin tidak dapat menonaktifkan atau menurunkan role akun sendiri")
+		return
+	}
 
 	req.NomorWA = normalizeWhatsApp(req.NomorWA)
 	if len(req.NomorWA) < 11 || len(req.NomorWA) > 16 {
@@ -182,6 +187,10 @@ func (h *PegawaiHandler) Update(c *gin.Context) {
 		NomorWA: req.NomorWA, Nama: req.Nama, Role: req.Role, Aktif: aktif, OPDID: claims.OPDID,
 	})
 	if err != nil {
+		if errors.Is(err, repository.ErrLastActiveAdmin) {
+			httpx.Error(c, http.StatusConflict, "OPD harus memiliki minimal satu admin aktif")
+			return
+		}
 		httpx.Error(c, http.StatusBadRequest, "gagal mengubah pegawai (mungkin nomor WA sudah dipakai)")
 		return
 	}
@@ -306,6 +315,10 @@ func (h *PegawaiHandler) Delete(c *gin.Context) {
 
 	n, err := h.repo.Delete(c.Request.Context(), id, claims.OPDID)
 	if err != nil {
+		if errors.Is(err, repository.ErrLastActiveAdmin) {
+			httpx.Error(c, http.StatusConflict, "OPD harus memiliki minimal satu admin aktif")
+			return
+		}
 		httpx.Error(c, http.StatusBadRequest, "gagal menghapus pegawai (mungkin memiliki data cuti)")
 		return
 	}

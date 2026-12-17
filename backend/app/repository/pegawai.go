@@ -3,11 +3,14 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 
 	"cutiapps/backend/app/model"
 )
 
 type PegawaiRepo struct{ db *sql.DB }
+
+var ErrLastActiveAdmin = errors.New("cannot remove the last active admin from an OPD")
 
 func NewPegawaiRepo(db *sql.DB) *PegawaiRepo { return &PegawaiRepo{db: db} }
 
@@ -128,12 +131,36 @@ func (r *PegawaiRepo) Create(ctx context.Context, p model.Pegawai) (model.Pegawa
 }
 
 func (r *PegawaiRepo) Update(ctx context.Context, id int, p model.Pegawai) (model.Pegawai, error) {
-	_, err := r.db.ExecContext(ctx,
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return model.Pegawai{}, err
+	}
+	defer tx.Rollback()
+	if err := lockAdminRoster(ctx, tx, p.OPDID); err != nil {
+		return model.Pegawai{}, err
+	}
+	var wasActiveAdmin bool
+	if err := tx.QueryRowContext(ctx, `SELECT aktif AND role=$2 FROM pegawai WHERE id=$1 AND opd_id=$3 FOR UPDATE`, id, model.RoleAdmin, p.OPDID).Scan(&wasActiveAdmin); err != nil {
+		return model.Pegawai{}, err
+	}
+	if wasActiveAdmin && (!p.Aktif || p.Role != model.RoleAdmin) {
+		var count int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM pegawai WHERE opd_id=$1 AND aktif=true AND role=$2`, p.OPDID, model.RoleAdmin).Scan(&count); err != nil {
+			return model.Pegawai{}, err
+		}
+		if count <= 1 {
+			return model.Pegawai{}, ErrLastActiveAdmin
+		}
+	}
+	_, err = tx.ExecContext(ctx,
 		`UPDATE pegawai SET nomor_wa=NULLIF($1,''), nama=$2, role=$3, aktif=$4, updated_at=now()
 		 WHERE id=$5 AND opd_id=$6`,
 		p.NomorWA, p.Nama, p.Role, p.Aktif, id, p.OPDID,
 	)
 	if err != nil {
+		return model.Pegawai{}, err
+	}
+	if err := tx.Commit(); err != nil {
 		return model.Pegawai{}, err
 	}
 	return *mustFind(ctx, r, id), nil
@@ -146,11 +173,48 @@ func (r *PegawaiRepo) UpdatePassword(ctx context.Context, id int, hash string) e
 }
 
 func (r *PegawaiRepo) Delete(ctx context.Context, id, opdID int) (int64, error) {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM pegawai WHERE id=$1 AND opd_id=$2`, id, opdID)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	defer tx.Rollback()
+	if err := lockAdminRoster(ctx, tx, opdID); err != nil {
+		return 0, err
+	}
+	var isActiveAdmin bool
+	err = tx.QueryRowContext(ctx, `SELECT aktif AND role=$2 FROM pegawai WHERE id=$1 AND opd_id=$3 FOR UPDATE`, id, model.RoleAdmin, opdID).Scan(&isActiveAdmin)
+	if err == sql.ErrNoRows {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if isActiveAdmin {
+		var count int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM pegawai WHERE opd_id=$1 AND aktif=true AND role=$2`, opdID, model.RoleAdmin).Scan(&count); err != nil {
+			return 0, err
+		}
+		if count <= 1 {
+			return 0, ErrLastActiveAdmin
+		}
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM pegawai WHERE id=$1 AND opd_id=$2`, id, opdID)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+func lockAdminRoster(ctx context.Context, tx *sql.Tx, opdID int) error {
+	_, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(112959138, $1)`, opdID)
+	return err
 }
 
 func mustFind(ctx context.Context, r *PegawaiRepo, id int) *model.Pegawai {
