@@ -43,6 +43,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const resetMobileSidebar = (event: MediaQueryListEvent) => {
+      if (!event.matches) setSidebarCollapsed(false);
+    };
+    desktop.addEventListener('change', resetMobileSidebar);
+    return () => desktop.removeEventListener('change', resetMobileSidebar);
+  }, []);
 
   useEffect(() => {
     if (!loading && !user) router.replace('/login');
@@ -71,13 +81,27 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen bg-slate-50 lg:flex">
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 transform bg-slate-900 text-slate-300 transition-transform print:hidden lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 transform bg-slate-900 text-slate-300 transition-all print:hidden lg:static lg:translate-x-0 ${sidebarCollapsed ? 'w-[76px]' : 'w-64'} ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center gap-2 border-b border-white/10 px-5">
+        <div className={`flex h-16 items-center border-b border-white/10 ${sidebarCollapsed ? 'justify-center px-2' : 'gap-2 px-5'}`}>
           <span className="text-xl">🗓️</span>
-          <span className="font-semibold text-white">Cuti Pegawai</span>
+          {!sidebarCollapsed && <span className="font-semibold text-white">Cuti Pegawai</span>}
+        </div>
+        <div className={`hidden px-3 pt-2 lg:flex ${sidebarCollapsed ? 'justify-center' : 'justify-end'}`}>
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((current) => !current)}
+            aria-label={sidebarCollapsed ? 'Buka sidebar' : 'Ciutkan sidebar'}
+            aria-pressed={sidebarCollapsed}
+            title={sidebarCollapsed ? 'Buka sidebar' : 'Ciutkan sidebar'}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-white/10 hover:text-white"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              {sidebarCollapsed ? <path d="m8 4 6 6-6 6" /> : <path d="m12 4-6 6 6 6" />}
+            </svg>
+          </button>
         </div>
         <nav className="space-y-1 p-3">
           {items.map((item) => {
@@ -87,21 +111,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                title={sidebarCollapsed ? item.label : undefined}
+                aria-label={item.label}
+                className={`flex items-center rounded-lg py-2.5 text-sm font-medium transition ${sidebarCollapsed ? 'justify-center px-3' : 'gap-3 px-3'} ${
                   active
                     ? 'bg-sky-600 text-white'
                     : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <NavIcon name={item.icon} />
-                {item.label}
+                {!sidebarCollapsed && <span className="whitespace-nowrap">{item.label}</span>}
               </Link>
             );
           })}
         </nav>
-        <div className="absolute bottom-0 w-full border-t border-white/10 p-4 text-xs text-slate-400">
-          Login sebagai
-          <div className="mt-1 font-medium text-white">{roleLabel(user.role)}</div>
+        <div className={`absolute bottom-0 w-full border-t border-white/10 p-4 text-xs text-slate-400 ${sidebarCollapsed ? 'text-center' : ''}`} title={sidebarCollapsed ? `Login sebagai ${roleLabel(user.role)}` : undefined}>
+          {sidebarCollapsed ? <span className="font-semibold text-white">{roleLabel(user.role).slice(0, 1)}</span> : <>Login sebagai<div className="mt-1 font-medium text-white">{roleLabel(user.role)}</div></>}
         </div>
       </aside>
 

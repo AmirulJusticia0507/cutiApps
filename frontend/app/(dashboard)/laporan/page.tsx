@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { LampiranButton } from '@/components/LampiranButton';
+import { Modal } from '@/components/Modal';
 import { StatusBadge } from '@/components/StatusBadge';
-import { api, type CutiList, type JenisCuti, type Pegawai, type RingkasanKuota } from '@/lib/api';
+import { api, type Cuti, type CutiList, type JenisCuti, type Pegawai, type RingkasanKuota } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatTanggal, formatWaktu, opdSingkatan, ROLE_ADMIN } from '@/lib/format';
-import { notify } from '@/lib/notify';
+import { confirmAction, notify } from '@/lib/notify';
 
 export default function LaporanPage() {
   const { user } = useAuth();
@@ -20,6 +21,7 @@ export default function LaporanPage() {
   const [ringkasanKuota, setRingkasanKuota] = useState<RingkasanKuota | null>(null);
   const [kuotaLoading, setKuotaLoading] = useState(false);
   const [kuotaYear, setKuotaYear] = useState<number | null>(null);
+  const [selectedCuti, setSelectedCuti] = useState<Cuti | null>(null);
 
   const [tanggalAwal, setTanggalAwal] = useState('');
   const [tanggalAkhir, setTanggalAkhir] = useState('');
@@ -54,6 +56,24 @@ export default function LaporanPage() {
       setLoading(false);
     }
   }, [tanggalAwal, tanggalAkhir, fJenis, fStatus, fPegawai, isAdmin]);
+
+  async function deleteCuti(cuti: Cuti) {
+    if (cuti.status === 2) return;
+    if (!(await confirmAction('Hapus pengajuan cuti?', `${cuti.nama_pegawai} · ${cuti.jenis_cuti?.nama ?? 'Cuti'} · ${formatTanggal(cuti.tanggal_awal)}`, 'Ya, hapus'))) return;
+    try {
+      await api(`/cuti/${cuti.id}`, { method: 'DELETE' });
+      await notify('success', 'Pengajuan dihapus', 'Data pengajuan cuti berhasil dihapus.');
+      setSelectedCuti(null);
+      await load();
+    } catch (error) {
+      await notify('error', 'Gagal menghapus pengajuan', error instanceof Error ? error.message : 'Silakan coba lagi.');
+    }
+  }
+
+  async function onLampiranDeleted(cutiId: number) {
+    setSelectedCuti((current) => current?.id === cutiId ? { ...current, lampiran_url: null } : current);
+    await load();
+  }
 
   useEffect(() => {
     if (user) load();
@@ -199,7 +219,7 @@ export default function LaporanPage() {
           </span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-sm">
+          <table className="w-full min-w-[1020px] text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3">Nomor WhatsApp</th>
@@ -210,16 +230,17 @@ export default function LaporanPage() {
                 <th className="px-4 py-3">Hari</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Lampiran</th>
+                <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">Memuat…</td>
+                  <td colSpan={9} className="px-4 py-8 text-center text-slate-400">Memuat…</td>
                 </tr>
               ) : !list || list.data.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
                     Tidak ada data cuti untuk filter ini.
                   </td>
                 </tr>
@@ -248,6 +269,13 @@ export default function LaporanPage() {
                         canDelete={isAdmin && c.status !== 2}
                         onDeleted={load}
                       />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-2">
+                        <button onClick={() => setSelectedCuti(c)} className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-sky-400 hover:text-sky-700">Detail</button>
+                        {isAdmin && c.status !== 2 && <button onClick={() => deleteCuti(c)} className="rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-50">Hapus</button>}
+                        {isAdmin && c.status === 2 && <span className="self-center text-xs text-slate-400">Final</span>}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -347,6 +375,24 @@ export default function LaporanPage() {
           </>
         )}
       </section>
+
+      <Modal open={!!selectedCuti} title="Detail Pengajuan Cuti" onClose={() => setSelectedCuti(null)}>
+        {selectedCuti && <div className="space-y-4">
+          <dl className="grid grid-cols-3 gap-y-3 text-sm">
+            <dt className="text-slate-500">Pegawai</dt><dd className="col-span-2 font-medium text-slate-800">{selectedCuti.nama_pegawai} ({selectedCuti.nomor_wa})</dd>
+            <dt className="text-slate-500">Jenis</dt><dd className="col-span-2 text-slate-700">{selectedCuti.jenis_cuti?.nama ?? '—'}</dd>
+            <dt className="text-slate-500">Tanggal</dt><dd className="col-span-2 text-slate-700">{formatTanggal(selectedCuti.tanggal_awal)} – {formatTanggal(selectedCuti.tanggal_akhir)}</dd>
+            <dt className="text-slate-500">Jumlah</dt><dd className="col-span-2 text-slate-700">{selectedCuti.jumlah_hari} hari</dd>
+            <dt className="text-slate-500">Status</dt><dd className="col-span-2"><StatusBadge status={selectedCuti.status} /></dd>
+            <dt className="text-slate-500">Alasan</dt><dd className="col-span-2 whitespace-pre-wrap text-slate-700">{selectedCuti.alasan || '—'}</dd>
+          </dl>
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+            <span className="text-sm font-medium text-slate-600">Lampiran</span>
+            <LampiranButton cutiId={selectedCuti.id} disabled={!selectedCuti.lampiran_url} canDelete={isAdmin && selectedCuti.status !== 2} onDeleted={() => onLampiranDeleted(selectedCuti.id)} />
+          </div>
+          {isAdmin && selectedCuti.status !== 2 && <div className="flex justify-end border-t border-slate-100 pt-3"><button onClick={() => deleteCuti(selectedCuti)} className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50">Hapus pengajuan</button></div>}
+        </div>}
+      </Modal>
     </div>
   );
 }
