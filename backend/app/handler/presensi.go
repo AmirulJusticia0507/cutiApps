@@ -112,12 +112,12 @@ func (h *PresensiHandler) CreateChallenge(c *gin.Context) {
 		httpx.Error(c, http.StatusInternalServerError, "gagal membuat tantangan wajah")
 		return
 	}
-	expires := time.Now().Add(90 * time.Second)
+	expires := time.Now().Add(120 * time.Second)
 	if err := h.repo.CreateChallenge(c.Request.Context(), id, claims.PegawaiID, req.Action, sequence, expires); err != nil {
 		httpx.Error(c, http.StatusInternalServerError, "gagal menyimpan tantangan wajah")
 		return
 	}
-	httpx.OK(c, http.StatusOK, gin.H{"id": id, "aksi": req.Action, "urutan": sequence, "berlaku_detik": 90})
+	httpx.OK(c, http.StatusOK, gin.H{"id": id, "aksi": req.Action, "urutan": sequence, "berlaku_detik": 120})
 }
 
 func (h *PresensiHandler) EnrollBiometric(c *gin.Context) {
@@ -220,6 +220,10 @@ func (h *PresensiHandler) record(c *gin.Context, action string) {
 		httpx.Error(c, http.StatusBadRequest, "lokasi GPS tidak akurat; coba di area terbuka")
 		return
 	}
+	if err := h.repo.ConsumeChallenge(c.Request.Context(), req.ChallengeID, claims.PegawaiID, action, req.CompletedSteps); err != nil {
+		httpx.Error(c, http.StatusBadRequest, err.Error())
+		return
+	}
 	if err := service.ValidateFaceDescriptor(req.Descriptor); err != nil {
 		httpx.Error(c, http.StatusBadRequest, err.Error())
 		return
@@ -265,10 +269,6 @@ func (h *PresensiHandler) record(c *gin.Context, action string) {
 	distance := haversineMeters(req.Latitude, req.Longitude, *opd.LokasiKantorLat, *opd.LokasiKantorLng)
 	if distance+req.Accuracy > float64(opd.RadiusPresensiMeter) {
 		httpx.Error(c, http.StatusForbidden, "Anda berada di luar radius presensi kantor")
-		return
-	}
-	if err := h.repo.ConsumeChallenge(c.Request.Context(), req.ChallengeID, claims.PegawaiID, action, req.CompletedSteps); err != nil {
-		httpx.Error(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err := h.repo.Record(c.Request.Context(), action, claims.PegawaiID, claims.OPDID, req.Latitude, req.Longitude, req.Accuracy, distance, faceDistance); err != nil {
@@ -317,7 +317,7 @@ func randomID() (string, error) {
 }
 
 func randomFaceSequence() ([]string, error) {
-	sequence := []string{"kiri", "kanan", "atas", "bawah"}
+	sequence := []string{"kiri", "kanan", "atas", "bawah", "kedip"}
 	for i := len(sequence) - 1; i > 0; i-- {
 		var bytes [4]byte
 		if _, err := rand.Read(bytes[:]); err != nil {

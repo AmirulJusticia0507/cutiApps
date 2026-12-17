@@ -11,7 +11,7 @@ import { getFaceDescriptor, getHeadPose, startFrontCamera, stopCamera, type Head
 type Work = 'daftar_wajah' | 'masuk' | 'pulang';
 type Geo = { latitude: number; longitude: number; accuracy_meter: number };
 const actionLabel: Record<Work, string> = { daftar_wajah: 'Pendaftaran wajah', masuk: 'Presensi Masuk', pulang: 'Presensi Pulang' };
-const directionLabel: Record<string, string> = { kiri: 'Menoleh ke kiri', kanan: 'Menoleh ke kanan', atas: 'Arahkan wajah ke atas', bawah: 'Arahkan wajah ke bawah' };
+const directionLabel: Record<string, string> = { kiri: 'Menoleh ke kiri', kanan: 'Menoleh ke kanan', atas: 'Arahkan wajah ke atas', bawah: 'Arahkan wajah ke bawah', kedip: 'Kedipkan mata' };
 const jakartaTime = (value: string | null | undefined) => value ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) + ' WIB' : 'Belum';
 
 export default function AbsensiPage() {
@@ -216,19 +216,19 @@ function currentLocation(): Promise<Geo> {
 
 async function waitForStablePose(video: HTMLVideoElement): Promise<HeadPose> {
   let pose: HeadPose | null = null;
-  for (let i = 0; i < 12; i++) { pose = await getHeadPose(video); if (pose) return pose; await pause(300); }
+  for (let i = 0; i < 12; i++) { pose = await getHeadPose(video); if (pose && pose.eyeAspectRatio > 0.14) return pose; await pause(300); }
   throw new Error('Tidak menemukan satu wajah dengan jelas. Atur pencahayaan dan posisikan wajah di tengah.');
 }
 async function waitForGesture(video: HTMLVideoElement, baseline: HeadPose, direction: string) {
   for (let i = 0; i < 60; i++) {
     const p = await getHeadPose(video);
-    if (p && (direction === 'kiri' ? p.noseX - baseline.noseX > 0.13 : direction === 'kanan' ? p.noseX - baseline.noseX < -0.13 : direction === 'atas' ? p.noseY - baseline.noseY < -0.045 : p.noseY - baseline.noseY > 0.045)) return;
+    if (p && (direction === 'kiri' ? p.noseX - baseline.noseX > 0.13 : direction === 'kanan' ? p.noseX - baseline.noseX < -0.13 : direction === 'atas' ? p.noseY - baseline.noseY < -0.045 : direction === 'bawah' ? p.noseY - baseline.noseY > 0.045 : p.eyeAspectRatio < Math.min(0.14, baseline.eyeAspectRatio * 0.55))) return;
     await pause(220);
   }
   throw new Error(`Gerakan “${directionLabel[direction]}” belum terdeteksi. Coba lagi dengan gerakan lebih jelas.`);
 }
 async function waitForNeutral(video: HTMLVideoElement, baseline: HeadPose) {
-  for (let i = 0; i < 30; i++) { const p = await getHeadPose(video); if (p && Math.abs(p.noseX - baseline.noseX) < 0.07 && Math.abs(p.noseY - baseline.noseY) < 0.035) return; await pause(200); }
+  for (let i = 0; i < 30; i++) { const p = await getHeadPose(video); if (p && Math.abs(p.noseX - baseline.noseX) < 0.07 && Math.abs(p.noseY - baseline.noseY) < 0.035 && p.eyeAspectRatio > baseline.eyeAspectRatio * 0.72) return; await pause(200); }
   throw new Error('Kembalikan wajah ke posisi tengah sebelum melanjutkan.');
 }
 const pause = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));

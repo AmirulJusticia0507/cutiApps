@@ -50,6 +50,9 @@ func (r *PresensiRepo) BiometrikTemplate(ctx context.Context, pegawaiID int) ([]
 }
 
 func (r *PresensiRepo) CreateChallenge(ctx context.Context, id string, pegawaiID int, action string, sequence []string, expires time.Time) error {
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM presensi_tantangan WHERE pegawai_id=$1 AND kedaluwarsa_pada<=now()`, pegawaiID); err != nil {
+		return err
+	}
 	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO presensi_tantangan (id, pegawai_id, aksi, urutan, kedaluwarsa_pada) VALUES ($1,$2,$3,$4,$5)`,
 		id, pegawaiID, action, pq.Array(sequence), expires,

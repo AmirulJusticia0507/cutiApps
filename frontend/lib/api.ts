@@ -68,7 +68,7 @@ export type PresensiStatus = {
 export type TantanganWajah = {
   id: string;
   aksi: 'daftar_wajah' | 'masuk' | 'pulang';
-  urutan: ('kiri' | 'kanan' | 'atas' | 'bawah')[];
+  urutan: ('kiri' | 'kanan' | 'atas' | 'bawah' | 'kedip')[];
   berlaku_detik: number;
 };
 
