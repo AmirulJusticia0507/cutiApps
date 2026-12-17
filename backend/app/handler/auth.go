@@ -35,7 +35,7 @@ type loginRequest struct {
 
 // Captcha: GET /api/auth/captcha
 func (h *AuthHandler) Captcha(c *gin.Context) {
-	challenge, err := h.captcha.Create()
+	challenge, err := h.captcha.CreateContext(c.Request.Context())
 	if err != nil {
 		httpx.Error(c, http.StatusInternalServerError, "gagal membuat CAPTCHA")
 		return
@@ -50,7 +50,12 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		httpx.Error(c, http.StatusBadRequest, "nomor WA, password, dan CAPTCHA wajib diisi")
 		return
 	}
-	if !h.captcha.Verify(req.CaptchaToken, *req.CaptchaAnswer) {
+	validCaptcha, err := h.captcha.VerifyContext(c.Request.Context(), req.CaptchaToken, *req.CaptchaAnswer)
+	if err != nil {
+		httpx.Error(c, http.StatusInternalServerError, "gagal memvalidasi CAPTCHA")
+		return
+	}
+	if !validCaptcha {
 		httpx.Error(c, http.StatusBadRequest, "jawaban CAPTCHA salah atau sudah kedaluwarsa")
 		return
 	}

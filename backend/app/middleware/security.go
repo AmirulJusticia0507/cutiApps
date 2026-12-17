@@ -1,8 +1,10 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -98,5 +100,35 @@ func LoginRateLimit(maxAttempts int, window time.Duration) gin.HandlerFunc {
 		}
 		attempts[ip] = attempt
 		mu.Unlock()
+	}
+}
+
+type LoginAttemptStore interface {
+	IncrementLoginAttempts(context.Context, string, time.Duration) (int, time.Time, error)
+	ResetLoginAttempts(context.Context, string) error
+}
+
+// LoginRateLimitShared stores counters outside the API process so all instances share one limit.
+func LoginRateLimitShared(maxAttempts int, window time.Duration, store LoginAttemptStore) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ip := c.ClientIP()
+		attempts, resetAt, err := store.IncrementLoginAttempts(c.Request.Context(), ip, window)
+		if err != nil {
+			httpx.Error(c, http.StatusInternalServerError, "gagal memeriksa batas percobaan login")
+			return
+		}
+		if attempts > maxAttempts {
+			retryAfter := int(time.Until(resetAt).Seconds())
+			if retryAfter < 1 {
+				retryAfter = 1
+			}
+			c.Header("Retry-After", strconv.Itoa(retryAfter))
+			httpx.Error(c, http.StatusTooManyRequests, "terlalu banyak percobaan login, coba lagi nanti")
+			return
+		}
+		c.Next()
+		if c.Writer.Status() == http.StatusOK {
+			_ = store.ResetLoginAttempts(c.Request.Context(), ip)
+		}
 	}
 }

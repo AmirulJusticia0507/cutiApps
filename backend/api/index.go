@@ -50,11 +50,13 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		}
 		mgr := auth.NewManager(cfg.JWTSecret, cfg.JWTExpireHours)
 		repos := router.Repos{
+			DB:              db,
 			Pegawai:         repository.NewPegawaiRepo(db),
 			Cuti:            repository.NewCutiRepo(db),
 			Referensi:       repository.NewReferensiRepo(db),
 			PasswordHistory: repository.NewPasswordHistoryRepo(db),
 			Presensi:        repository.NewPresensiRepo(db),
+			Security:        repository.NewSecurityRepo(db),
 		}
 		app = router.New(cfg, mgr, repos)
 	})
