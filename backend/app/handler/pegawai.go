@@ -136,6 +136,63 @@ func (h *PegawaiHandler) Create(c *gin.Context) {
 	httpx.OK(c, http.StatusCreated, p)
 }
 
+// Import creates a validated CSV batch supplied as normalized JSON rows.
+func (h *PegawaiHandler) Import(c *gin.Context) {
+	claims, _ := middleware.Claims(c)
+	var request struct {
+		Password string `json:"password" binding:"required"`
+		Pegawai  []struct {
+			NomorWA string `json:"nomor_wa"`
+			Nama    string `json:"nama"`
+			Role    int    `json:"role"`
+		} `json:"pegawai"`
+	}
+	if err := c.ShouldBindJSON(&request); err != nil || len(request.Pegawai) == 0 || len(request.Pegawai) > 500 {
+		httpx.Error(c, http.StatusBadRequest, "unggah 1 sampai 500 pegawai dan tentukan password sementara")
+		return
+	}
+	if !validPassword(request.Password) {
+		httpx.Error(c, http.StatusBadRequest, "password sementara minimal 8 karakter")
+		return
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(request.Password), bcrypt.DefaultCost)
+	if err != nil {
+		httpx.Error(c, http.StatusInternalServerError, "gagal memproses password")
+		return
+	}
+	seen := make(map[string]struct{}, len(request.Pegawai))
+	employees := make([]model.Pegawai, 0, len(request.Pegawai))
+	for index, input := range request.Pegawai {
+		phone := normalizeWhatsApp(input.NomorWA)
+		if len(phone) < 11 || len(phone) > 16 {
+			httpx.Error(c, http.StatusBadRequest, "nomor WhatsApp tidak valid pada baris "+strconv.Itoa(index+2))
+			return
+		}
+		if strings.TrimSpace(input.Nama) == "" || (input.Role != model.RoleAdmin && input.Role != model.RolePegawai) {
+			httpx.Error(c, http.StatusBadRequest, "nama atau role tidak valid pada baris "+strconv.Itoa(index+2))
+			return
+		}
+		if _, exists := seen[phone]; exists {
+			httpx.Error(c, http.StatusBadRequest, "nomor WhatsApp duplikat pada file: "+phone)
+			return
+		}
+		seen[phone] = struct{}{}
+		employees = append(employees, model.Pegawai{
+			NomorWA: phone, Nama: strings.TrimSpace(input.Nama), Role: input.Role,
+			PasswordHash: string(hash), Aktif: true, OPDID: claims.OPDID,
+		})
+	}
+	created, err := h.repo.CreateMany(c.Request.Context(), employees)
+	if err != nil {
+		httpx.Error(c, http.StatusConflict, "impor dibatalkan; pastikan semua nomor WA belum terdaftar dan data pegawai valid")
+		return
+	}
+	for _, employee := range created {
+		_ = h.history.Add(c.Request.Context(), employee.ID, &claims.PegawaiID, "dibuat_impor")
+	}
+	httpx.OK(c, http.StatusCreated, gin.H{"jumlah": len(created)})
+}
+
 // Update: PUT /api/pegawai/:id
 func (h *PegawaiHandler) Update(c *gin.Context) {
 	claims, _ := middleware.Claims(c)

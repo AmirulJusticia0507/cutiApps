@@ -130,6 +130,43 @@ func (r *PegawaiRepo) Create(ctx context.Context, p model.Pegawai) (model.Pegawa
 	return *mustFind(ctx, r, id), nil
 }
 
+// CreateMany menyimpan satu batch pegawai dan kuota awal secara atomik.
+func (r *PegawaiRepo) CreateMany(ctx context.Context, employees []model.Pegawai) ([]model.Pegawai, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	ids := make([]int, 0, len(employees))
+	for _, p := range employees {
+		var id int
+		if err := tx.QueryRowContext(ctx,
+			`INSERT INTO pegawai (nomor_wa, nama, opd_id, role, password_hash, aktif)
+			 VALUES (NULLIF($1,''), $2,$3,$4,$5,$6) RETURNING id`,
+			p.NomorWA, p.Nama, p.OPDID, p.Role, p.PasswordHash, p.Aktif,
+		).Scan(&id); err != nil {
+			return nil, err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO kuota_cuti (pegawai_id, jenis_cuti_id, tahun, kuota, terpakai)
+			 SELECT $1, jc.id, EXTRACT(YEAR FROM now())::int, jc.kuota_tahunan, 0
+			 FROM jenis_cuti jc WHERE jc.potong_kuota=true
+			 ON CONFLICT (pegawai_id, jenis_cuti_id, tahun) DO NOTHING`, id,
+		); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	created := make([]model.Pegawai, 0, len(ids))
+	for _, id := range ids {
+		created = append(created, *mustFind(ctx, r, id))
+	}
+	return created, nil
+}
+
 func (r *PegawaiRepo) Update(ctx context.Context, id int, p model.Pegawai) (model.Pegawai, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {

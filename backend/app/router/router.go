@@ -74,6 +74,7 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 				admin.GET("/pegawai", pegH.List)
 				admin.GET("/pegawai/:id", pegH.Get)
 				admin.POST("/pegawai", pegH.Create)
+				admin.POST("/pegawai/import", pegH.Import)
 				admin.PUT("/pegawai/:id", pegH.Update)
 				admin.DELETE("/pegawai/:id", pegH.Delete)
 				admin.POST("/pegawai/:id/reset-password", pegH.ResetPassword)

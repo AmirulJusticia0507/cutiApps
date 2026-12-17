@@ -26,6 +26,23 @@ type FormState = {
 
 const emptyForm: FormState = { nomor_wa: '', nama: '', role: ROLE_PEGAWAI, password: '', aktif: true };
 
+type ImportRow = { nomor_wa: string; nama: string; role: number };
+
+function parseCSVLine(line: string): string[] {
+  const cells: string[] = [];
+  let value = '';
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (char === '"' && quoted && line[index + 1] === '"') { value += '"'; index += 1; }
+    else if (char === '"') quoted = !quoted;
+    else if (char === ',' && !quoted) { cells.push(value.trim()); value = ''; }
+    else value += char;
+  }
+  cells.push(value.trim());
+  return cells;
+}
+
 export default function PegawaiPage() {
   const { user, refresh } = useAuth();
   const isAdmin = user?.role === ROLE_ADMIN;
@@ -42,6 +59,10 @@ export default function PegawaiPage() {
   const [printedAt, setPrintedAt] = useState('');
   const [opdName, setOpdName] = useState(user?.opd?.nama ?? '');
   const [savingOPD, setSavingOPD] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importRows, setImportRows] = useState<ImportRow[]>([]);
+  const [importPassword, setImportPassword] = useState('');
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => setOpdName(user?.opd?.nama ?? ''), [user?.opd?.nama]);
 
@@ -128,6 +149,51 @@ export default function PegawaiPage() {
     }
   }
 
+  async function onCSVSelected(file?: File) {
+    if (!file) return;
+    try {
+      const text = (await file.text()).replace(/^\uFEFF/, '');
+      const lines = text.split(/\r?\n/).filter((line) => line.trim());
+      const headers = parseCSVLine(lines[0] ?? '').map((header) => header.toLowerCase().replace(/\s+/g, '_'));
+      const phoneIndex = headers.findIndex((header) => ['nomor_wa', 'nomor_whatsapp'].includes(header));
+      const nameIndex = headers.indexOf('nama');
+      const roleIndex = headers.indexOf('role');
+      if (phoneIndex < 0 || nameIndex < 0 || roleIndex < 0) throw new Error('Header wajib: nomor_wa,nama,role');
+      const rows = lines.slice(1).map((line, index) => {
+        const cells = parseCSVLine(line);
+        const rawRole = (cells[roleIndex] ?? '').toLowerCase();
+        const role = rawRole === 'admin' || rawRole === '1' ? ROLE_ADMIN : rawRole === 'pegawai' || rawRole === '2' ? ROLE_PEGAWAI : 0;
+        if (!cells[phoneIndex] || !cells[nameIndex] || !role) throw new Error(`Data tidak lengkap atau role tidak valid pada baris ${index + 2}`);
+        return { nomor_wa: cells[phoneIndex], nama: cells[nameIndex], role };
+      });
+      if (rows.length === 0 || rows.length > 500) throw new Error('File harus berisi 1 sampai 500 pegawai.');
+      setImportRows(rows);
+    } catch (error) {
+      setImportRows([]);
+      await notify('error', 'File CSV tidak valid', error instanceof Error ? error.message : 'Periksa kembali file CSV.');
+    }
+  }
+
+  async function submitImport(event: React.FormEvent) {
+    event.preventDefault();
+    if (importing || importRows.length === 0 || importPassword.length < 8) return;
+    setImporting(true);
+    try {
+      const result = await api<{ jumlah: number }>('/pegawai/import', {
+        method: 'POST', body: { password: importPassword, pegawai: importRows },
+      });
+      await notify('success', 'Impor selesai', `${result.jumlah} pegawai berhasil ditambahkan.`);
+      setImportOpen(false);
+      setImportRows([]);
+      setImportPassword('');
+      await load();
+    } catch (error) {
+      await notify('error', 'Impor gagal', error instanceof Error ? error.message : 'Periksa nomor WA yang mungkin sudah terdaftar.');
+    } finally {
+      setImporting(false);
+    }
+  }
+
   async function resetBiometric(p: Pegawai) {
     if (!(await confirmAction('Hapus pendaftaran wajah?', `Data biometrik ${p.nama} akan dihapus. Pegawai perlu mendaftar ulang.`, 'Ya, hapus'))) return;
     try {
@@ -184,6 +250,9 @@ export default function PegawaiPage() {
             className="rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-700"
           >
             + Tambah Pegawai
+          </button>
+          <button type="button" onClick={() => { setImportRows([]); setImportOpen(true); }} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-sky-400 hover:text-sky-600">
+            Import CSV
           </button>
         </div>
       </div>
@@ -448,6 +517,26 @@ export default function PegawaiPage() {
             >
               {submitting ? 'Menyimpan…' : 'Simpan'}
             </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={importOpen} title="Impor pegawai dari CSV" onClose={() => !importing && setImportOpen(false)}>
+        <form onSubmit={submitImport} className="space-y-4">
+          <p className="text-sm text-slate-600">CSV harus memakai kolom <code>nomor_wa,nama,role</code>. Role berisi <code>pegawai</code> atau <code>admin</code>. Maksimal 500 baris; semua nomor harus baru agar batch tersimpan utuh.</p>
+          <a href={`data:text/csv;charset=utf-8,${encodeURIComponent('nomor_wa,nama,role\n081234567890,Nama Pegawai,pegawai\n')}`} download="template-pegawai.csv" className="inline-block text-sm font-medium text-sky-700 underline">Unduh template CSV</a>
+          <label className="block text-sm font-medium text-slate-700">
+            File CSV
+            <input type="file" accept=".csv,text/csv" required onChange={(event) => onCSVSelected(event.target.files?.[0])} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </label>
+          <label className="block text-sm font-medium text-slate-700">
+            Password sementara untuk semua akun (minimal 8 karakter)
+            <input type="password" minLength={8} required value={importPassword} onChange={(event) => setImportPassword(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </label>
+          {importRows.length > 0 && <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">{importRows.length} baris siap diimpor. Kuota awal dibuat otomatis dan akun diaktifkan.</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setImportOpen(false)} disabled={importing} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Batal</button>
+            <button type="submit" disabled={importing || importRows.length === 0 || importPassword.length < 8} className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{importing ? 'Mengimpor…' : 'Impor pegawai'}</button>
           </div>
         </form>
       </Modal>
