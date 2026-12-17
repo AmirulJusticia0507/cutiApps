@@ -158,7 +158,7 @@ func (h *CutiHandler) ResetKuota(c *gin.Context) {
 		return
 	}
 
-	jumlah, err := h.repo.ResetKuotaCuti(c.Request.Context(), claims.OPDID, request.Tahun, claims.PegawaiID, request.PegawaiIDs)
+	jumlah, err := h.repo.ResetKuotaCuti(c.Request.Context(), claims.OPDID, request.Tahun, request.PegawaiIDs)
 	if err != nil {
 		if errors.Is(err, repository.ErrPegawaiResetKuotaTidakValid) {
 			httpx.Error(c, http.StatusBadRequest, "pilihan pegawai tidak valid atau di luar OPD Anda")

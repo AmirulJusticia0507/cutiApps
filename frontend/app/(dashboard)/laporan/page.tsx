@@ -87,7 +87,7 @@ export default function LaporanPage() {
     const namaTerpilih = selectedNames.length <= 3 ? selectedNames.join(', ') : `${selectedNames.slice(0, 3).join(', ')} dan ${selectedNames.length - 3} lainnya`;
     const confirmed = await confirmAction(
       `Reset semua kuota cuti tahun ${resetYear}?`,
-      `Kuota semua jenis cuti yang memotong kuota akan dipulihkan untuk ${namaTerpilih}. Pengajuan yang disetujui tetap ada, tetapi pemakaiannya tidak lagi mengurangi saldo tahun ${resetYear}.`,
+      `Transaksi pemakaian kuota semua jenis cuti tahun ${resetYear} akan dihapus dan saldo dipulihkan untuk ${namaTerpilih}. Data pengajuan cutinya tetap tersimpan.`,
       'Ya, reset kuota',
     );
     if (!confirmed) return;
@@ -425,7 +425,7 @@ export default function LaporanPage() {
 
       <Modal open={resetModalOpen} title={`Reset Kuota Cuti ${resetYear}`} onClose={() => setResetModalOpen(false)}>
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">Pilih pegawai yang kuotanya akan direset. Semua jenis cuti yang memotong kuota akan dikembalikan ke saldo penuh untuk tahun pilihan.</p>
+          <p className="text-sm text-slate-600">Pilih pegawai yang kuotanya akan direset. Semua transaksi pemakaian jenis cuti yang memotong kuota akan dihapus untuk tahun pilihan. Data pengajuan cuti tetap tersimpan.</p>
           <label className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-700">
             <input
               type="checkbox"

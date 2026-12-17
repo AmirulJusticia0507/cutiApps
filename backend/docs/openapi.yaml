@@ -709,7 +709,7 @@ paths:
                     type: integer
       responses:
         '200':
-          description: Kuota berhasil direset dan transaksi penyesuaian dicatat.
+          description: Saldo direset dan transaksi kuota untuk pegawai serta tahun pilihan dihapus.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':

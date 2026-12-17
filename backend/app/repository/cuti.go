@@ -15,7 +15,7 @@ type CutiRepo struct{ db *sql.DB }
 func NewCutiRepo(db *sql.DB) *CutiRepo { return &CutiRepo{db: db} }
 
 // ResetKuotaCuti memulihkan semua jenis kuota pegawai aktif berakun WhatsApp pada OPD admin.
-func (r *CutiRepo) ResetKuotaCuti(ctx context.Context, opdID, tahun, adminID int, requestedIDs []int) (int, error) {
+func (r *CutiRepo) ResetKuotaCuti(ctx context.Context, opdID, tahun int, requestedIDs []int) (int, error) {
 	if len(requestedIDs) == 0 {
 		return 0, ErrPegawaiResetKuotaTidakValid
 	}
@@ -100,19 +100,13 @@ func (r *CutiRepo) ResetKuotaCuti(ctx context.Context, opdID, tahun, adminID int
 			).Scan(&kuotaCutiID, &terpakai); err != nil {
 				return 0, err
 			}
-			if terpakai == 0 {
-				continue
-			}
 			if _, err := tx.ExecContext(ctx,
-				`UPDATE kuota_cuti SET terpakai=0 WHERE id=$1`, kuotaCutiID,
+				`DELETE FROM transaksi_kuota WHERE kuota_cuti_id=$1`, kuotaCutiID,
 			); err != nil {
 				return 0, err
 			}
 			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO transaksi_kuota (kuota_cuti_id, pegawai_id, jenis_cuti_id, tahun, jenis_transaksi, perubahan_hari, keterangan)
-				 VALUES ($1,$2,$3,$4,'reset',$5,$6)`,
-				kuotaCutiID, pegawaiID, jenis.id, tahun, terpakai,
-				fmt.Sprintf("Reset kuota %s tahun %d oleh admin #%d", jenis.kode, tahun, adminID),
+				`UPDATE kuota_cuti SET kuota=$1, terpakai=0 WHERE id=$2`, jenis.kuota, kuotaCutiID,
 			); err != nil {
 				return 0, err
 			}
