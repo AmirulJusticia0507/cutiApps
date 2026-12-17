@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -13,8 +14,12 @@ import (
 
 const ClaimsKey = "claims"
 
+type TokenAccountVerifier interface {
+	ValidateTokenAccount(ctx context.Context, pegawaiID, role, opdID int) (bool, error)
+}
+
 // Auth memvalidasi header Authorization: Bearer <token>.
-func Auth(m *auth.Manager) gin.HandlerFunc {
+func Auth(m *auth.Manager, accounts TokenAccountVerifier) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := c.GetHeader("Authorization")
 		if !strings.HasPrefix(header, "Bearer ") {
@@ -26,6 +31,17 @@ func Auth(m *auth.Manager) gin.HandlerFunc {
 		if err != nil {
 			httpx.Error(c, http.StatusUnauthorized, "token tidak valid atau kedaluwarsa")
 			return
+		}
+		if accounts != nil {
+			valid, err := accounts.ValidateTokenAccount(c.Request.Context(), claims.PegawaiID, claims.Role, claims.OPDID)
+			if err != nil {
+				httpx.Error(c, http.StatusInternalServerError, "gagal memvalidasi status akun")
+				return
+			}
+			if !valid {
+				httpx.Error(c, http.StatusUnauthorized, "akun dinonaktifkan atau hak akses berubah; silakan login kembali")
+				return
+			}
 		}
 
 		c.Set(ClaimsKey, claims)

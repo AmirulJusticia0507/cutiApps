@@ -11,6 +11,17 @@ type PegawaiRepo struct{ db *sql.DB }
 
 func NewPegawaiRepo(db *sql.DB) *PegawaiRepo { return &PegawaiRepo{db: db} }
 
+// ValidateTokenAccount langsung mencabut sesi saat akun nonaktif atau claim role/OPD sudah berubah.
+func (r *PegawaiRepo) ValidateTokenAccount(ctx context.Context, pegawaiID, role, opdID int) (bool, error) {
+	var valid bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS (
+			SELECT 1 FROM pegawai WHERE id=$1 AND aktif=true AND role=$2 AND opd_id=$3
+		)`, pegawaiID, role, opdID,
+	).Scan(&valid)
+	return valid, err
+}
+
 const pegawaiSelect = `
 SELECT p.id, COALESCE(p.nip, ''), COALESCE(p.nomor_wa, ''), p.nama, p.opd_id, p.role, p.password_hash, p.aktif,
        o.id, o.kode, o.nama,

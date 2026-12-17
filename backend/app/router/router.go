@@ -48,7 +48,7 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 		api.POST("/auth/login", middleware.LoginRateLimit(5, 15*time.Minute), authH.Login)
 
 		authed := api.Group("")
-		authed.Use(middleware.Auth(mgr))
+		authed.Use(middleware.Auth(mgr, repos.Pegawai))
 		{
 			authed.GET("/auth/me", authH.Me)
 			authed.PUT("/auth/password", authH.ChangePassword)
