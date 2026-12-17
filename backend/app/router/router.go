@@ -20,6 +20,14 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 	_ = r.SetTrustedProxies(nil)
 	r.Use(middleware.SecurityHeaders(), middleware.CORS(cfg.AllowedOrigins))
 
+	r.GET("/", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{
+			"status":  "ok",
+			"service": "cutiapps-backend",
+			"api":     "/api",
+			"health":  "/api/health",
+		})
+	})
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok", "service": "cutiapps-backend"})
 	})
@@ -32,6 +40,9 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 
 	api := r.Group("/api")
 	{
+		api.GET("/health", func(c *gin.Context) {
+			c.JSON(http.StatusOK, gin.H{"status": "ok", "service": "cutiapps-backend"})
+		})
 		api.GET("/auth/captcha", authH.Captcha)
 		api.POST("/auth/login", middleware.LoginRateLimit(5, 15*time.Minute), authH.Login)
 

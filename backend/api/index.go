@@ -27,7 +27,11 @@ var (
 // Handler exposes the existing Gin API through a Vercel Go Function.
 func Handler(w http.ResponseWriter, r *http.Request) {
 	if route := r.URL.Query().Get("__route"); route != "" {
-		r.URL.Path = "/api/" + strings.TrimLeft(route, "/")
+		if route == "root" {
+			r.URL.Path = "/"
+		} else {
+			r.URL.Path = "/api/" + strings.TrimLeft(route, "/")
+		}
 	}
 
 	initOnce.Do(func() {

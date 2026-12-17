@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/",
+      "destination": "/api/index?__route=root"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/index?__route=:path*"
     }
