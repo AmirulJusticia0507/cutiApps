@@ -19,6 +19,8 @@ export default function LaporanPage() {
   const pegawaiWAaktif = pegawaiList.filter((pegawai) => pegawai.aktif && pegawai.nomor_wa);
   const [list, setList] = useState<CutiList | null>(null);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const pageSize = 100;
   const [ringkasanKuota, setRingkasanKuota] = useState<RingkasanKuota | null>(null);
   const [kuotaLoading, setKuotaLoading] = useState(false);
   const [kuotaYear, setKuotaYear] = useState<number | null>(null);
@@ -50,7 +52,7 @@ export default function LaporanPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const params = new URLSearchParams({ limit: '200' });
+    const params = new URLSearchParams({ limit: String(pageSize), page: String(page) });
     if (tanggalAwal) params.set('tanggal_awal', tanggalAwal);
     if (tanggalAkhir) params.set('tanggal_akhir', tanggalAkhir);
     if (fJenis) params.set('jenis_cuti', fJenis);
@@ -61,7 +63,7 @@ export default function LaporanPage() {
     } finally {
       setLoading(false);
     }
-  }, [tanggalAwal, tanggalAkhir, fJenis, fStatus, fPegawai, isAdmin]);
+  }, [tanggalAwal, tanggalAkhir, fJenis, fStatus, fPegawai, isAdmin, page]);
 
   async function deleteCuti(cuti: Cuti) {
     if (cuti.status === 2) return;
@@ -151,6 +153,7 @@ export default function LaporanPage() {
   }, [selectedPegawaiId, kuotaYear, kuotaRefresh]);
 
   function reset() {
+    setPage(1);
     setTanggalAwal('');
     setTanggalAkhir('');
     setFJenis('');
@@ -177,7 +180,7 @@ export default function LaporanPage() {
             <input
               type="date"
               value={tanggalAwal}
-              onChange={(e) => setTanggalAwal(e.target.value)}
+              onChange={(e) => { setPage(1); setTanggalAwal(e.target.value); }}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-500"
             />
           </label>
@@ -186,7 +189,7 @@ export default function LaporanPage() {
             <input
               type="date"
               value={tanggalAkhir}
-              onChange={(e) => setTanggalAkhir(e.target.value)}
+              onChange={(e) => { setPage(1); setTanggalAkhir(e.target.value); }}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-500"
             />
           </label>
@@ -194,7 +197,7 @@ export default function LaporanPage() {
             Jenis Cuti
             <select
               value={fJenis}
-              onChange={(e) => setFJenis(e.target.value)}
+              onChange={(e) => { setPage(1); setFJenis(e.target.value); }}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-500"
             >
               <option value="">Semua jenis</option>
@@ -209,7 +212,7 @@ export default function LaporanPage() {
             Status
             <select
               value={fStatus}
-              onChange={(e) => setFStatus(e.target.value)}
+              onChange={(e) => { setPage(1); setFStatus(e.target.value); }}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-500"
             >
               <option value="">Semua status</option>
@@ -223,7 +226,7 @@ export default function LaporanPage() {
               Pegawai
               <select
                 value={fPegawai}
-                onChange={(e) => setFPegawai(e.target.value)}
+              onChange={(e) => { setPage(1); setFPegawai(e.target.value); }}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-500"
               >
                 <option value="">Semua pegawai</option>
@@ -316,6 +319,16 @@ export default function LaporanPage() {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-sm text-slate-600">
+          <span>
+            {list?.total ? `Menampilkan ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, list.total)} dari ${list.total}` : 'Tidak ada pengajuan'}
+          </span>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1 || loading} className="rounded-lg border border-slate-300 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Sebelumnya</button>
+            <span>Halaman {page} / {Math.max(1, Math.ceil((list?.total ?? 0) / pageSize))}</span>
+            <button type="button" onClick={() => setPage((current) => current + 1)} disabled={loading || page * pageSize >= (list?.total ?? 0)} className="rounded-lg border border-slate-300 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Berikutnya</button>
+          </div>
         </div>
       </div>
 

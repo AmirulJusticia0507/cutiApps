@@ -37,6 +37,8 @@ export default function PengajuanPage() {
   const [pegawaiList, setPegawaiList] = useState<Pegawai[]>([]);
   const [list, setList] = useState<CutiList | null>(null);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const pageSize = 50;
 
   const [form, setForm] = useState<FormState>(emptyForm);
   const [editing, setEditing] = useState<Cuti | null>(null);
@@ -47,9 +49,9 @@ export default function PengajuanPage() {
   const notifiedConflictID = useRef<number | null>(null);
 
   const loadList = useCallback(async () => {
-    const res = await api<CutiList>('/cuti?limit=50');
+    const res = await api<CutiList>(`/cuti?limit=${pageSize}&page=${page}`);
     setList(res);
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     async function init() {
@@ -57,7 +59,7 @@ export default function PengajuanPage() {
       try {
         const [jc, l] = await Promise.all([
           api<JenisCuti[]>('/jenis-cuti'),
-          api<CutiList>('/cuti?limit=50'),
+          api<CutiList>(`/cuti?limit=${pageSize}&page=${page}`),
         ]);
         setJenis(jc);
         setList(l);
@@ -70,7 +72,7 @@ export default function PengajuanPage() {
       }
     }
     if (user) init();
-  }, [isAdmin, user]);
+  }, [isAdmin, user, page]);
 
   const selectedJenis = useMemo(
     () => jenis.find((j) => String(j.id) === form.jenis_cuti_id),
@@ -341,6 +343,16 @@ export default function PengajuanPage() {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-sm text-slate-600">
+          <span>
+            {list?.total ? `Menampilkan ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, list.total)} dari ${list.total}` : 'Tidak ada pengajuan'}
+          </span>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1 || loading} className="rounded-lg border border-slate-300 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Sebelumnya</button>
+            <span>Halaman {page} / {Math.max(1, Math.ceil((list?.total ?? 0) / pageSize))}</span>
+            <button type="button" onClick={() => setPage((current) => current + 1)} disabled={loading || page * pageSize >= (list?.total ?? 0)} className="rounded-lg border border-slate-300 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Berikutnya</button>
+          </div>
         </div>
       </div>
 
