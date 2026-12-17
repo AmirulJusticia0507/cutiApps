@@ -102,6 +102,7 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 
 			// Dapat diakses admin maupun pegawai (dengan pembatasan data di handler).
 			authed.GET("/cuti", cutiH.List)
+			authed.GET("/dashboard/ringkasan-cuti", cutiH.RingkasanPerJenis)
 			authed.GET("/kuota/transaksi", cutiH.KuotaTransaksi)
 			authed.GET("/cuti/:id", cutiH.Get)
 			authed.POST("/cuti", cutiH.Create)

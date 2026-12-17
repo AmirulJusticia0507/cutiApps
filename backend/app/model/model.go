@@ -109,6 +109,17 @@ type Cuti struct {
 	CreatedAt         string     `json:"created_at"`
 }
 
+type RingkasanCutiPerJenis struct {
+	JenisCutiID        int    `json:"jenis_cuti_id"`
+	KodeJenisCuti      string `json:"kode_jenis_cuti"`
+	NamaJenisCuti      string `json:"nama_jenis_cuti"`
+	TotalPengajuan     int    `json:"total_pengajuan"`
+	MenungguVerifikasi int    `json:"menunggu_verifikasi"`
+	Disetujui          int    `json:"disetujui"`
+	Ditolak            int    `json:"ditolak"`
+	HariDisetujui      int    `json:"hari_disetujui"`
+}
+
 type TransaksiKuota struct {
 	ID             int64   `json:"id"`
 	PegawaiID      int     `json:"pegawai_id"`

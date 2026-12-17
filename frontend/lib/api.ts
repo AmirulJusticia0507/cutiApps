@@ -110,6 +110,17 @@ export type Cuti = {
   created_at: string;
 };
 
+export type RingkasanCutiPerJenis = {
+  jenis_cuti_id: number;
+  kode_jenis_cuti: string;
+  nama_jenis_cuti: string;
+  total_pengajuan: number;
+  menunggu_verifikasi: number;
+  disetujui: number;
+  ditolak: number;
+  hari_disetujui: number;
+};
+
 export type CutiList = {
   data: Cuti[];
   total: number;

@@ -105,6 +105,23 @@ func (h *CutiHandler) List(c *gin.Context) {
 	})
 }
 
+// RingkasanPerJenis mengembalikan jumlah pengajuan tiap jenis cuti dalam cakupan akun.
+func (h *CutiHandler) RingkasanPerJenis(c *gin.Context) {
+	claims, _ := middleware.Claims(c)
+	pegawaiID := 0
+	if claims.Role == model.RolePegawai {
+		pegawaiID = claims.PegawaiID
+	}
+
+	result, err := h.repo.RingkasanPerJenis(c.Request.Context(), claims.OPDID, pegawaiID)
+	if err != nil {
+		log.Printf("gagal mengambil ringkasan cuti per jenis OPD %d: %v", claims.OPDID, err)
+		httpx.Error(c, http.StatusInternalServerError, "gagal mengambil ringkasan cuti per jenis")
+		return
+	}
+	httpx.OK(c, http.StatusOK, result)
+}
+
 // KuotaTransaksi: GET /api/kuota/transaksi
 func (h *CutiHandler) KuotaTransaksi(c *gin.Context) {
 	claims, _ := middleware.Claims(c)

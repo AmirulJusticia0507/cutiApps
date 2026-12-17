@@ -18,6 +18,38 @@ const cutiApprovalLockNamespace = 112959137
 
 func NewCutiRepo(db *sql.DB) *CutiRepo { return &CutiRepo{db: db} }
 
+func (r *CutiRepo) RingkasanPerJenis(ctx context.Context, opdID, pegawaiID int) ([]model.RingkasanCutiPerJenis, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT jc.id, jc.kode, jc.nama,
+		        COUNT(c.id)::integer,
+		        COUNT(c.id) FILTER (WHERE c.status=1)::integer,
+		        COUNT(c.id) FILTER (WHERE c.status=2)::integer,
+		        COUNT(c.id) FILTER (WHERE c.status=3)::integer,
+	        COALESCE(SUM(c.jumlah_hari) FILTER (WHERE c.status=2), 0)::integer
+		 FROM jenis_cuti jc
+		 LEFT JOIN cuti c ON c.jenis_cuti_id=jc.id AND c.opd_id=$1 AND ($2=0 OR c.pegawai_id=$2)
+		 GROUP BY jc.id, jc.kode, jc.nama
+		 ORDER BY jc.id`, opdID, pegawaiID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	result := make([]model.RingkasanCutiPerJenis, 0)
+	for rows.Next() {
+		var item model.RingkasanCutiPerJenis
+		if err := rows.Scan(
+			&item.JenisCutiID, &item.KodeJenisCuti, &item.NamaJenisCuti,
+			&item.TotalPengajuan, &item.MenungguVerifikasi, &item.Disetujui, &item.Ditolak, &item.HariDisetujui,
+		); err != nil {
+			return nil, err
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
+}
+
 // ResetKuotaCuti memulihkan semua jenis kuota pegawai aktif berakun WhatsApp pada OPD admin.
 func (r *CutiRepo) ResetKuotaCuti(ctx context.Context, opdID, actorID, tahun int, requestedIDs []int) (int, error) {
 	if len(requestedIDs) == 0 {
