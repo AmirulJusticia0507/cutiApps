@@ -7,3 +7,4 @@ build
 backend/tmp/
 .env
 .env*.local
+.vercel
