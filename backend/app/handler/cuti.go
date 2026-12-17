@@ -739,7 +739,11 @@ func (h *CutiHandler) buildLampiranPDF(cuti *model.Cuti, originalPath string) (s
 	pdf.Ln(9)
 	pdf.SetFont("Helvetica", "", 10)
 	pdf.CellFormat(89, 7, "", "", 0, "C", false, 0, "")
-	pdf.CellFormat(89, 7, "Yogyakarta, "+formatPDFDate(time.Now().Format("2006-01-02")), "", 1, "C", false, 0, "")
+	lokasiSurat := ""
+	if h.cfg.PDFCity != "" {
+		lokasiSurat = h.cfg.PDFCity + ", "
+	}
+	pdf.CellFormat(89, 7, lokasiSurat+formatPDFDate(time.Now().Format("2006-01-02")), "", 1, "C", false, 0, "")
 	pdf.CellFormat(89, 7, "Pejabat yang berwenang", "", 0, "C", false, 0, "")
 	pdf.CellFormat(89, 7, "Pemohon,", "", 1, "C", false, 0, "")
 	pdf.Ln(14)

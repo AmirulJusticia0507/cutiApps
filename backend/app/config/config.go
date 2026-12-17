@@ -28,6 +28,7 @@ type Config struct {
 	JWTExpireHours         int
 	UploadDir              string
 	MaxUploadMB            int64
+	PDFCity                string
 	AllowedOrigins         []string
 }
 
@@ -50,6 +51,7 @@ func Load() Config {
 		JWTExpireHours:         envInt("JWT_EXPIRE_HOURS", 24),
 		UploadDir:              env("UPLOAD_DIR", "./uploads"),
 		MaxUploadMB:            int64(envInt("MAX_UPLOAD_MB", 2)),
+		PDFCity:                strings.TrimSpace(os.Getenv("PDF_CITY")),
 		AllowedOrigins:         splitCSV(os.Getenv("CORS_ALLOWED_ORIGINS")),
 	}
 }
