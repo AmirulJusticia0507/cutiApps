@@ -32,14 +32,23 @@ export const OPD_SINGKATAN: Record<string, string> = {
   '159': 'Damkar',
 };
 
+const OPD_NAMA_AWAL: Record<string, string> = {
+  '145': 'Dinas Komunikasi Informatika dan Persandian',
+  '147': 'Dinas Kesehatan',
+  '164': 'Dinas Pendidikan Pemuda dan Olahraga',
+  '159': 'Dinas Pemadam Kebakaran dan Penyelamatan',
+};
+
 export function opdSingkatan(opd?: { kode: string; nama: string } | null) {
   if (!opd) return '-';
+  if (OPD_NAMA_AWAL[opd.kode] && opd.nama !== OPD_NAMA_AWAL[opd.kode]) return opd.nama;
   return OPD_SINGKATAN[opd.kode] ?? opd.nama;
 }
 
 /** Format tampilan: "Diskominfosan (Dinas Komunikasi Informatika dan Persandian)". */
 export function opdLabel(opd?: { kode: string; nama: string } | null) {
   if (!opd) return '-';
+  if (OPD_NAMA_AWAL[opd.kode] && opd.nama !== OPD_NAMA_AWAL[opd.kode]) return opd.nama;
   const singkatan = OPD_SINGKATAN[opd.kode];
   return singkatan ? `${singkatan} (${opd.nama})` : opd.nama;
 }

@@ -68,6 +68,7 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 			admin.Use(middleware.RequireRole(model.RoleAdmin))
 			{
 				admin.POST("/opd", refH.CreateOPD)
+				admin.PUT("/opd/nama", refH.UpdateNamaOPDSendiri)
 				admin.POST("/jenis-cuti", refH.CreateJenisCuti)
 
 				admin.GET("/pegawai", pegH.List)

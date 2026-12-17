@@ -27,7 +27,7 @@ type FormState = {
 const emptyForm: FormState = { nomor_wa: '', nama: '', role: ROLE_PEGAWAI, password: '', aktif: true };
 
 export default function PegawaiPage() {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const isAdmin = user?.role === ROLE_ADMIN;
 
   const [list, setList] = useState<Pegawai[]>([]);
@@ -40,6 +40,25 @@ export default function PegawaiPage() {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [submitting, setSubmitting] = useState(false);
   const [printedAt, setPrintedAt] = useState('');
+  const [opdName, setOpdName] = useState(user?.opd?.nama ?? '');
+  const [savingOPD, setSavingOPD] = useState(false);
+
+  useEffect(() => setOpdName(user?.opd?.nama ?? ''), [user?.opd?.nama]);
+
+  async function saveOPDName(event: React.FormEvent) {
+    event.preventDefault();
+    setSavingOPD(true);
+    try {
+      const updated = await api<{ nama: string }>('/opd/nama', { method: 'PUT', body: { nama: opdName } });
+      setOpdName(updated.nama);
+      await refresh();
+      await notify('success', 'Nama instansi diperbarui', 'Nama instansi tampilan sudah diperbarui.');
+    } catch (error) {
+      await notify('error', 'Gagal menyimpan nama instansi', error instanceof Error ? error.message : 'Silakan coba lagi.');
+    } finally {
+      setSavingOPD(false);
+    }
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -168,6 +187,19 @@ export default function PegawaiPage() {
           </button>
         </div>
       </div>
+
+      <form onSubmit={saveOPDName} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm print:hidden">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="min-w-[240px] flex-1 text-sm font-medium text-slate-700">
+            Nama instansi / OPD
+            <input value={opdName} onChange={(event) => setOpdName(event.target.value)} maxLength={150} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-500" />
+          </label>
+          <button type="submit" disabled={savingOPD || !opdName.trim()} className="rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50">
+            {savingOPD ? 'Menyimpan…' : 'Simpan nama instansi'}
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Perubahan berlaku untuk OPD admin Anda dan tampil pada navigasi serta laporan.</p>
+      </form>
 
       {/* Area khusus cetak / simpan sebagai PDF */}
       <div className="hidden print:block">

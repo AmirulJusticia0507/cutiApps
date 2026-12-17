@@ -38,6 +38,16 @@ func (r *ReferensiRepo) GetOPD(ctx context.Context, id int) (model.OPD, error) {
 	return o, err
 }
 
+func (r *ReferensiRepo) UpdateNamaOPD(ctx context.Context, id int, nama string) (model.OPD, error) {
+	var opd model.OPD
+	err := r.db.QueryRowContext(ctx,
+		`UPDATE opd SET nama=$1 WHERE id=$2
+		 RETURNING id, kode, nama, lokasi_kantor_lat, lokasi_kantor_lng, radius_presensi_meter`,
+		nama, id,
+	).Scan(&opd.ID, &opd.Kode, &opd.Nama, &opd.LokasiKantorLat, &opd.LokasiKantorLng, &opd.RadiusPresensiMeter)
+	return opd, err
+}
+
 func (r *ReferensiRepo) UpdateLokasiOPD(ctx context.Context, id int, lat, lng float64, radius int) error {
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE opd SET lokasi_kantor_lat=$1, lokasi_kantor_lng=$2, radius_presensi_meter=$3 WHERE id=$4`,

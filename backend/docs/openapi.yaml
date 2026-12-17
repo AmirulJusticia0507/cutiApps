@@ -602,6 +602,38 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /opd/nama:
+    put:
+      tags: [Referensi]
+      summary: Ubah nama OPD milik admin yang sedang login
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nama]
+              properties:
+                nama:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+      responses:
+        '200':
+          description: Nama OPD tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opd'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /jenis-cuti:
     get:
       tags: [Referensi]
