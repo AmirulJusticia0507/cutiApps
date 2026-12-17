@@ -60,6 +60,22 @@ export const HARI_LIBUR: Record<string, HariLibur> = {
   '2027-12-26': { nama: 'Isra Mikraj Nabi Muhammad saw.', jenis: 'Libur nasional' },
 };
 
+const dynamicHolidayDates = new Set<string>();
+const builtInHolidayDates: Record<string, HariLibur> = { ...HARI_LIBUR };
+
+export function setHariLiburTambahan(items: Array<{ tanggal: string; nama: string; jenis: HariLibur['jenis'] }>) {
+  for (const date of dynamicHolidayDates) {
+    if (builtInHolidayDates[date]) HARI_LIBUR[date] = builtInHolidayDates[date];
+    else delete HARI_LIBUR[date];
+  }
+  dynamicHolidayDates.clear();
+  for (const item of items) {
+    if (!item.tanggal) continue;
+    HARI_LIBUR[item.tanggal] = { nama: item.nama, jenis: item.jenis };
+    dynamicHolidayDates.add(item.tanggal);
+  }
+}
+
 export function hariLiburPada(tanggal: string): HariLibur | undefined {
   return HARI_LIBUR[tanggal];
 }

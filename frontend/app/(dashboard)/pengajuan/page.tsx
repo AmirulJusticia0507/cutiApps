@@ -6,10 +6,11 @@ import { LampiranButton } from '@/components/LampiranButton';
 import { CalendarDatePicker } from '@/components/CalendarDatePicker';
 import { Modal } from '@/components/Modal';
 import { StatusBadge } from '@/components/StatusBadge';
-import { api, type Cuti, type CutiList, type JenisCuti, type Pegawai, type RingkasanKuota } from '@/lib/api';
+import { api, type Cuti, type CutiList, type HariLiburRecord, type JenisCuti, type Pegawai, type RingkasanKuota } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatTanggal, hitungHari, opdLabel, ROLE_ADMIN, STATUS_LABEL, todayISO } from '@/lib/format';
 import { confirmAction, notify } from '@/lib/notify';
+import { setHariLiburTambahan } from '@/lib/hari-libur';
 
 type FormState = {
   pegawai_id: string;
@@ -37,6 +38,7 @@ export default function PengajuanPage() {
   const [pegawaiList, setPegawaiList] = useState<Pegawai[]>([]);
   const [list, setList] = useState<CutiList | null>(null);
   const [loading, setLoading] = useState(true);
+  const [holidayRevision, setHolidayRevision] = useState(0);
   const [page, setPage] = useState(1);
   const pageSize = 50;
 
@@ -74,6 +76,17 @@ export default function PengajuanPage() {
     if (user) init();
   }, [isAdmin, user, page]);
 
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    api<HariLiburRecord[]>('/hari-libur').then((items) => {
+      if (!active) return;
+      setHariLiburTambahan(items);
+      setHolidayRevision((revision) => revision + 1);
+    }).catch(() => { /* Kalender bawaan tetap digunakan saat layanan kalender belum tersedia. */ });
+    return () => { active = false; };
+  }, [user?.opd_id]);
+
   const selectedJenis = useMemo(
     () => jenis.find((j) => String(j.id) === form.jenis_cuti_id),
     [jenis, form.jenis_cuti_id],
@@ -81,7 +94,7 @@ export default function PengajuanPage() {
 
   const jumlahHari = useMemo(
     () => hitungHari(form.tanggal_awal, form.tanggal_akhir, selectedJenis?.metode_hitung ?? 'hari_kerja'),
-    [form.tanggal_awal, form.tanggal_akhir, selectedJenis],
+    [form.tanggal_awal, form.tanggal_akhir, selectedJenis, holidayRevision],
   );
 
   const targetPegawaiID = isAdmin ? form.pegawai_id : user ? String(user.id) : '';

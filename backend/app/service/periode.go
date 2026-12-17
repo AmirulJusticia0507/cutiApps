@@ -12,6 +12,10 @@ func Bentrok(awalA, akhirA, awalB, akhirB time.Time) bool {
 // Berguna saat rentang cuti melewati pergantian tahun, sehingga kuota
 // dipotong pada tahun yang tepat sesuai tanggal cutinya.
 func SebaranHari(awal, akhir time.Time, metode string) map[int]int {
+	return SebaranHariDenganLibur(awal, akhir, metode, nil)
+}
+
+func SebaranHariDenganLibur(awal, akhir time.Time, metode string, tambahan map[string]struct{}) map[int]int {
 	hasil := map[int]int{}
 	if akhir.Before(awal) {
 		return hasil
@@ -30,7 +34,7 @@ func SebaranHari(awal, akhir time.Time, metode string) map[int]int {
 			selesai = akhirTahun
 		}
 
-		n := HitungHari(mulai, selesai, metode)
+		n := HitungHariDenganLibur(mulai, selesai, metode, tambahan)
 		if n > 0 {
 			hasil[tahun] = n
 		}

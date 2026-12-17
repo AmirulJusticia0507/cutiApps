@@ -38,6 +38,13 @@ type JenisCuti struct {
 	WajibLampiran bool   `json:"wajib_lampiran"`
 }
 
+type HariLibur struct {
+	ID      int    `json:"id"`
+	Tanggal string `json:"tanggal"`
+	Nama    string `json:"nama"`
+	Jenis   string `json:"jenis"`
+}
+
 type Pegawai struct {
 	ID                 int    `json:"id"`
 	NIP                string `json:"nip,omitempty"`

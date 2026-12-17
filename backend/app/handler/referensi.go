@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -10,12 +12,74 @@ import (
 	"cutiapps/backend/app/middleware"
 	"cutiapps/backend/app/model"
 	"cutiapps/backend/app/repository"
+	"cutiapps/backend/app/service"
 )
 
 type ReferensiHandler struct{ repo *repository.ReferensiRepo }
 
 func NewReferensiHandler(r *repository.ReferensiRepo) *ReferensiHandler {
 	return &ReferensiHandler{repo: r}
+}
+
+func (h *ReferensiHandler) ListHariLibur(c *gin.Context) {
+	claims, _ := middleware.Claims(c)
+	list, err := h.repo.ListHariLibur(c.Request.Context(), claims.OPDID)
+	if err != nil {
+		httpx.Error(c, http.StatusInternalServerError, "gagal mengambil kalender hari libur")
+		return
+	}
+	httpx.OK(c, http.StatusOK, list)
+}
+
+func (h *ReferensiHandler) SaveHariLibur(c *gin.Context) {
+	claims, _ := middleware.Claims(c)
+	var item model.HariLibur
+	if err := c.ShouldBindJSON(&item); err != nil {
+		httpx.Error(c, http.StatusBadRequest, "tanggal, nama, dan jenis hari libur wajib diisi")
+		return
+	}
+	if _, err := service.ParseDate(item.Tanggal); err != nil || strings.TrimSpace(item.Nama) == "" || len([]rune(item.Nama)) > 120 {
+		httpx.Error(c, http.StatusBadRequest, "tanggal atau nama hari libur tidak valid")
+		return
+	}
+	item.Nama = strings.TrimSpace(item.Nama)
+	if item.Jenis != "Libur nasional" && item.Jenis != "Cuti bersama" {
+		httpx.Error(c, http.StatusBadRequest, "jenis harus Libur nasional atau Cuti bersama")
+		return
+	}
+	result, err := h.repo.SaveHariLibur(c.Request.Context(), claims.OPDID, item)
+	if err != nil {
+		if errors.Is(err, repository.ErrHariLiburDipakai) {
+			httpx.Error(c, http.StatusConflict, "tanggal sudah tercakup pengajuan pending atau disetujui dan tidak dapat diubah")
+			return
+		}
+		httpx.Error(c, http.StatusInternalServerError, "gagal menyimpan hari libur")
+		return
+	}
+	httpx.OK(c, http.StatusOK, result)
+}
+
+func (h *ReferensiHandler) DeleteHariLibur(c *gin.Context) {
+	claims, _ := middleware.Claims(c)
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id < 1 {
+		httpx.Error(c, http.StatusBadRequest, "id hari libur tidak valid")
+		return
+	}
+	count, err := h.repo.DeleteHariLibur(c.Request.Context(), claims.OPDID, id)
+	if err != nil {
+		if errors.Is(err, repository.ErrHariLiburDipakai) {
+			httpx.Error(c, http.StatusConflict, "tanggal sudah tercakup pengajuan pending atau disetujui dan tidak dapat dihapus")
+			return
+		}
+		httpx.Error(c, http.StatusInternalServerError, "gagal menghapus hari libur")
+		return
+	}
+	if count == 0 {
+		httpx.Error(c, http.StatusNotFound, "hari libur tidak ditemukan")
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 // ListOPD: GET /api/opd

@@ -3,12 +3,15 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 
 	"cutiapps/backend/app/model"
 	"cutiapps/backend/app/service"
 )
 
 type ReferensiRepo struct{ db *sql.DB }
+
+var ErrHariLiburDipakai = errors.New("holiday date is already covered by a pending or approved leave")
 
 func NewReferensiRepo(db *sql.DB) *ReferensiRepo { return &ReferensiRepo{db: db} }
 
@@ -54,6 +57,77 @@ func (r *ReferensiRepo) UpdateLokasiOPD(ctx context.Context, id int, lat, lng fl
 		lat, lng, radius, id,
 	)
 	return err
+}
+
+func (r *ReferensiRepo) ListHariLibur(ctx context.Context, opdID int) ([]model.HariLibur, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT id, tanggal::text, nama, jenis FROM hari_libur WHERE opd_id=$1 ORDER BY tanggal`, opdID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make([]model.HariLibur, 0)
+	for rows.Next() {
+		var item model.HariLibur
+		if err := rows.Scan(&item.ID, &item.Tanggal, &item.Nama, &item.Jenis); err != nil {
+			return nil, err
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
+}
+
+func (r *ReferensiRepo) ListHariLiburDates(ctx context.Context, opdID int, awal, akhir string) (map[string]struct{}, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT tanggal::text FROM hari_libur WHERE opd_id=$1 AND tanggal BETWEEN $2::date AND $3::date`, opdID, awal, akhir)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make(map[string]struct{})
+	for rows.Next() {
+		var date string
+		if err := rows.Scan(&date); err != nil {
+			return nil, err
+		}
+		result[date] = struct{}{}
+	}
+	return result, rows.Err()
+}
+
+func (r *ReferensiRepo) SaveHariLibur(ctx context.Context, opdID int, item model.HariLibur) (model.HariLibur, error) {
+	var digunakan bool
+	if err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM cuti WHERE opd_id=$1 AND status IN (1,2)
+		 AND tanggal_awal <= $2::date AND tanggal_akhir >= $2::date)`, opdID, item.Tanggal,
+	).Scan(&digunakan); err != nil {
+		return model.HariLibur{}, err
+	}
+	if digunakan {
+		return model.HariLibur{}, ErrHariLiburDipakai
+	}
+	err := r.db.QueryRowContext(ctx,
+		`INSERT INTO hari_libur (opd_id, tanggal, nama, jenis) VALUES ($1,$2,$3,$4)
+		 ON CONFLICT (opd_id, tanggal) DO UPDATE SET nama=EXCLUDED.nama, jenis=EXCLUDED.jenis
+		 RETURNING id, tanggal::text, nama, jenis`, opdID, item.Tanggal, item.Nama, item.Jenis,
+	).Scan(&item.ID, &item.Tanggal, &item.Nama, &item.Jenis)
+	return item, err
+}
+
+func (r *ReferensiRepo) DeleteHariLibur(ctx context.Context, opdID, id int) (int64, error) {
+	var digunakan bool
+	if err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM cuti c JOIN hari_libur h ON h.tanggal BETWEEN c.tanggal_awal AND c.tanggal_akhir
+		 WHERE c.opd_id=$1 AND h.id=$2 AND c.status IN (1,2))`, opdID, id,
+	).Scan(&digunakan); err != nil {
+		return 0, err
+	}
+	if digunakan {
+		return 0, ErrHariLiburDipakai
+	}
+	result, err := r.db.ExecContext(ctx, `DELETE FROM hari_libur WHERE opd_id=$1 AND id=$2`, opdID, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 func (r *ReferensiRepo) CreateOPD(ctx context.Context, kode, nama string) (model.OPD, error) {

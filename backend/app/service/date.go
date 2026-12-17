@@ -17,6 +17,10 @@ func ParseDate(s string) (time.Time, error) {
 // - hari_kerja    : hanya Senin–Jumat.
 // - hari_kalender : seluruh hari termasuk Sabtu/Minggu.
 func HitungHari(awal, akhir time.Time, metode string) int {
+	return HitungHariDenganLibur(awal, akhir, metode, nil)
+}
+
+func HitungHariDenganLibur(awal, akhir time.Time, metode string, tambahan map[string]struct{}) int {
 	if akhir.Before(awal) {
 		return 0
 	}
@@ -25,7 +29,8 @@ func HitungHari(awal, akhir time.Time, metode string) int {
 	for d := awal; !d.After(akhir); d = d.AddDate(0, 0, 1) {
 		if metode == model.HitungHariKerja {
 			wd := d.Weekday()
-			if wd == time.Saturday || wd == time.Sunday || isHariLibur(d) {
+			_, additionalHoliday := tambahan[d.Format(DateLayout)]
+			if wd == time.Saturday || wd == time.Sunday || isHariLibur(d) || additionalHoliday {
 				continue
 			}
 		}

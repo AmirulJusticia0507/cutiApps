@@ -440,8 +440,31 @@ func (r *CutiRepo) Verifikasi(ctx context.Context, id, verifierID, status int, c
 				return err
 			}
 
+			// Hari libur tambahan OPD ikut mengurangi hari kerja dan kuota.
+			holidayRows, err := tx.QueryContext(ctx,
+				`SELECT tanggal::text FROM hari_libur WHERE opd_id=(SELECT opd_id FROM cuti WHERE id=$1)
+				 AND tanggal BETWEEN $2::date AND $3::date`, id, awalStr, akhirStr,
+			)
+			if err != nil {
+				return err
+			}
+			additionalHolidays := make(map[string]struct{})
+			for holidayRows.Next() {
+				var holiday string
+				if err := holidayRows.Scan(&holiday); err != nil {
+					holidayRows.Close()
+					return err
+				}
+				additionalHolidays[holiday] = struct{}{}
+			}
+			if err := holidayRows.Err(); err != nil {
+				holidayRows.Close()
+				return err
+			}
+			holidayRows.Close()
+
 			// Potong kuota pada tiap tahun kalender yang dilalui rentang cuti.
-			for tahun, hari := range service.SebaranHari(awal, akhir, metodeHitung) {
+			for tahun, hari := range service.SebaranHariDenganLibur(awal, akhir, metodeHitung, additionalHolidays) {
 				// Pastikan baris kuota tahun tersebut ada (mis. cuti lintas tahun),
 				// memakai kuota tahunan bawaan jenis cuti.
 				if _, err := tx.ExecContext(ctx,

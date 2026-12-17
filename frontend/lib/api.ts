@@ -30,6 +30,13 @@ export type JenisCuti = {
   wajib_lampiran: boolean;
 };
 
+export type HariLiburRecord = {
+  id: number;
+  tanggal: string;
+  nama: string;
+  jenis: 'Libur nasional' | 'Cuti bersama';
+};
+
 export type Pegawai = {
   id: number;
   nip?: string;

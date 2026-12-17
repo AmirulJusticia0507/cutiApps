@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { api, type OPD, type Presensi, type PresensiStatus, type TantanganWajah } from '@/lib/api';
+import { api, type HariLiburRecord, type OPD, type Presensi, type PresensiStatus, type TantanganWajah } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { ROLE_ADMIN } from '@/lib/format';
 import { confirmAction, notify } from '@/lib/notify';
 import { getFaceDescriptor, getHeadPose, startFrontCamera, stopCamera, type HeadPose } from '@/lib/face';
+import { setHariLiburTambahan } from '@/lib/hari-libur';
 
 type Work = 'daftar_wajah' | 'masuk' | 'pulang';
 type Geo = { latitude: number; longitude: number; accuracy_meter: number };
@@ -33,6 +34,11 @@ export default function AbsensiPage() {
   const [officeBusy, setOfficeBusy] = useState(false);
   const [attendanceList, setAttendanceList] = useState<Presensi[]>([]);
   const [date, setDate] = useState(() => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' }));
+  const [holidays, setHolidays] = useState<HariLiburRecord[]>([]);
+  const [holidayDate, setHolidayDate] = useState('');
+  const [holidayName, setHolidayName] = useState('');
+  const [holidayKind, setHolidayKind] = useState<'Libur nasional' | 'Cuti bersama'>('Libur nasional');
+  const [holidaySaving, setHolidaySaving] = useState(false);
 
   const loadStatus = useCallback(async () => setStatus(await api<PresensiStatus>('/attendance/status')), []);
   const loadOffice = useCallback(async () => {
@@ -48,10 +54,17 @@ export default function AbsensiPage() {
     const result = await api<{ data: Presensi[] }>(`/attendance?tanggal=${date}`);
     setAttendanceList(result.data ?? []);
   }, [date, isAdmin]);
+  const loadHolidays = useCallback(async () => {
+    if (!user) return;
+    const items = await api<HariLiburRecord[]>('/hari-libur');
+    setHolidays(items);
+    setHariLiburTambahan(items);
+  }, [user]);
 
   useEffect(() => { loadStatus().catch((e) => notify('error', 'Gagal memuat presensi', e.message)); }, [loadStatus]);
   useEffect(() => { if (isAdmin) loadOffice().catch((e) => notify('error', 'Gagal memuat lokasi kantor', e.message)); }, [isAdmin, loadOffice]);
   useEffect(() => { if (isAdmin) loadAttendance().catch((e) => notify('error', 'Gagal memuat daftar presensi', e.message)); }, [isAdmin, loadAttendance]);
+  useEffect(() => { if (user) loadHolidays().catch((e) => notify('error', 'Gagal memuat kalender libur', e.message)); }, [user, loadHolidays]);
   useEffect(() => () => stopCamera(streamRef.current), []);
 
   async function saveOffice(e: React.FormEvent) {
@@ -70,6 +83,28 @@ export default function AbsensiPage() {
       setLatitude(String(pos.coords.latitude)); setLongitude(String(pos.coords.longitude));
       await notify('info', 'Koordinat terisi', 'Pastikan perangkat berada di kantor, lalu simpan pengaturan.');
     } catch { await notify('error', 'Lokasi tidak dapat diakses', 'Izinkan akses lokasi di browser lalu coba lagi.'); }
+  }
+
+  async function saveHoliday(event: React.FormEvent) {
+    event.preventDefault();
+    setHolidaySaving(true);
+    try {
+      await api('/hari-libur', { method: 'POST', body: { tanggal: holidayDate, nama: holidayName, jenis: holidayKind } });
+      setHolidayDate(''); setHolidayName('');
+      await loadHolidays();
+      await notify('success', 'Tanggal libur disimpan', 'Tanggal ini tidak akan memotong hitungan hari kerja.');
+    } catch (error) {
+      await notify('error', 'Gagal menyimpan tanggal libur', error instanceof Error ? error.message : 'Periksa tanggal dan nama.');
+    } finally { setHolidaySaving(false); }
+  }
+
+  async function deleteHoliday(item: HariLiburRecord) {
+    if (!(await confirmAction('Hapus tanggal libur?', `${item.tanggal} · ${item.nama}`, 'Ya, hapus'))) return;
+    try {
+      await api(`/hari-libur/${item.id}`, { method: 'DELETE' });
+      await loadHolidays();
+      await notify('success', 'Tanggal libur dihapus', 'Kalender dan perhitungan cuti sudah diperbarui.');
+    } catch (error) { await notify('error', 'Gagal menghapus tanggal libur', error instanceof Error ? error.message : 'Silakan coba lagi.'); }
   }
 
   async function closeCapture() {
@@ -199,6 +234,18 @@ export default function AbsensiPage() {
             <label className="block text-xs font-semibold text-slate-600">Radius <span className="font-normal text-slate-400">(meter)</span><input required type="number" min="10" max="5000" value={radius} onChange={(e) => setRadius(e.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 outline-none transition focus:border-sky-600 focus:ring-2 focus:ring-sky-100" /></label>
             <div className="flex gap-2"><button type="button" onClick={locateMe} className="rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Ambil GPS</button><button disabled={officeBusy} className="rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-800 disabled:opacity-50">{officeBusy ? 'Menyimpan…' : 'Simpan'}</button></div>
           </form>
+        </div>
+        <div className="border-t border-slate-200 px-5 py-5 sm:px-6">
+          <div className="mb-4"><h3 className="font-semibold text-slate-900">Kalender libur OPD</h3><p className="mt-1 text-sm text-slate-500">Tambahkan hari libur nasional atau cuti bersama terbaru. Tanggal tambahan ini dipakai pada kalender pengajuan dan hitungan hari kerja.</p></div>
+          <form onSubmit={saveHoliday} className="grid gap-3 sm:grid-cols-[180px_1fr_190px_auto] sm:items-end">
+            <label className="text-xs font-semibold text-slate-600">Tanggal<input type="date" required value={holidayDate} onChange={(event) => setHolidayDate(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900" /></label>
+            <label className="text-xs font-semibold text-slate-600">Nama hari libur<input required maxLength={120} value={holidayName} onChange={(event) => setHolidayName(event.target.value)} placeholder="Contoh: Cuti bersama Idulfitri" className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900" /></label>
+            <label className="text-xs font-semibold text-slate-600">Jenis<select value={holidayKind} onChange={(event) => setHolidayKind(event.target.value as typeof holidayKind)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900"><option>Libur nasional</option><option>Cuti bersama</option></select></label>
+            <button disabled={holidaySaving || !holidayDate || !holidayName.trim()} className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{holidaySaving ? 'Menyimpan…' : 'Simpan tanggal'}</button>
+          </form>
+          {holidays.length > 0 && <ul className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200">
+            {holidays.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-sm"><span><strong className="text-slate-800">{item.tanggal}</strong><span className="ml-2 text-slate-700">{item.nama}</span><span className="ml-2 text-xs text-slate-500">{item.jenis}</span></span><button type="button" onClick={() => deleteHoliday(item)} className="text-xs font-semibold text-rose-700 hover:underline">Hapus</button></li>)}
+          </ul>}
         </div>
         <div className="border-t border-slate-200">
           <div className="flex flex-wrap items-end justify-between gap-3 px-5 py-4 sm:px-6"><div><h3 className="font-semibold text-slate-900">Catatan presensi</h3><p className="mt-0.5 text-sm text-slate-500">{attendanceList.length} pegawai tercatat pada tanggal ini</p></div><label className="text-xs font-semibold text-slate-600">Tanggal<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900" /></label></div>

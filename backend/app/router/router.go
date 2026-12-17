@@ -64,6 +64,7 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 
 			authed.GET("/opd", refH.ListOPD)
 			authed.GET("/jenis-cuti", refH.ListJenisCuti)
+			authed.GET("/hari-libur", refH.ListHariLibur)
 
 			admin := authed.Group("")
 			admin.Use(middleware.RequireRole(model.RoleAdmin))
@@ -71,6 +72,8 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 				admin.POST("/opd", refH.CreateOPD)
 				admin.PUT("/opd/nama", refH.UpdateNamaOPDSendiri)
 				admin.POST("/jenis-cuti", refH.CreateJenisCuti)
+				admin.POST("/hari-libur", refH.SaveHariLibur)
+				admin.DELETE("/hari-libur/:id", refH.DeleteHariLibur)
 
 				admin.GET("/pegawai", pegH.List)
 				admin.GET("/pegawai/:id", pegH.Get)

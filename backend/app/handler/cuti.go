@@ -38,6 +38,14 @@ type CutiHandler struct {
 	blob      *storage.VercelBlob
 }
 
+func (h *CutiHandler) calculateLeaveDays(ctx context.Context, opdID int, awal, akhir time.Time, method string) (int, error) {
+	additionalHolidays, err := h.referensi.ListHariLiburDates(ctx, opdID, awal.Format(service.DateLayout), akhir.Format(service.DateLayout))
+	if err != nil {
+		return 0, err
+	}
+	return service.HitungHariDenganLibur(awal, akhir, method, additionalHolidays), nil
+}
+
 func NewCutiHandler(c *repository.CutiRepo, p *repository.PegawaiRepo, r *repository.ReferensiRepo, cfg config.Config) *CutiHandler {
 	return &CutiHandler{
 		repo: c, pegawai: p, referensi: r, cfg: cfg,
@@ -244,7 +252,11 @@ func (h *CutiHandler) Create(c *gin.Context) {
 		return
 	}
 
-	jumlah := service.HitungHari(awal, akhir, jenis.MetodeHitung)
+	jumlah, err := h.calculateLeaveDays(c.Request.Context(), claims.OPDID, awal, akhir, jenis.MetodeHitung)
+	if err != nil {
+		httpx.Error(c, http.StatusInternalServerError, "gagal memeriksa kalender hari libur")
+		return
+	}
 	if jumlah <= 0 {
 		httpx.Error(c, http.StatusBadRequest, "rentang tanggal tidak menghasilkan hari cuti")
 		return
@@ -377,7 +389,11 @@ func (h *CutiHandler) Update(c *gin.Context) {
 		return
 	}
 
-	jumlah := service.HitungHari(awal, akhir, jenis.MetodeHitung)
+	jumlah, err := h.calculateLeaveDays(c.Request.Context(), cuti.OPDID, awal, akhir, jenis.MetodeHitung)
+	if err != nil {
+		httpx.Error(c, http.StatusInternalServerError, "gagal memeriksa kalender hari libur")
+		return
+	}
 	if jumlah <= 0 {
 		httpx.Error(c, http.StatusBadRequest, "rentang tanggal tidak menghasilkan hari cuti")
 		return
