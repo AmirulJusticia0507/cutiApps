@@ -24,6 +24,7 @@ export default function LaporanPage() {
   const [ringkasanKuota, setRingkasanKuota] = useState<RingkasanKuota | null>(null);
   const [kuotaLoading, setKuotaLoading] = useState(false);
   const [kuotaYear, setKuotaYear] = useState<number | null>(null);
+  const [kuotaJenis, setKuotaJenis] = useState('CT');
   const [resetYear, setResetYear] = useState(new Date().getFullYear());
   const [resettingQuota, setResettingQuota] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
@@ -127,11 +128,11 @@ export default function LaporanPage() {
     }
 
     let active = true;
-    async function loadCutiTahunan() {
+    async function loadKuotaJenis() {
       setKuotaLoading(true);
       const params = new URLSearchParams({
         pegawai_id: String(selectedPegawaiId),
-        jenis_cuti: 'CT',
+        jenis_cuti: kuotaJenis,
         tahun: String(kuotaYear),
       });
       try {
@@ -146,11 +147,11 @@ export default function LaporanPage() {
       }
     }
 
-    loadCutiTahunan();
+    loadKuotaJenis();
     return () => {
       active = false;
     };
-  }, [selectedPegawaiId, kuotaYear, kuotaRefresh]);
+  }, [selectedPegawaiId, kuotaYear, kuotaJenis, kuotaRefresh]);
 
   function reset() {
     setPage(1);
@@ -336,13 +337,20 @@ export default function LaporanPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
-              Rincian Pemakaian Cuti Tahunan{kuotaYear ? ` ${kuotaYear}` : ''}
+              Rincian Kuota {jenis.find((item) => item.kode === kuotaJenis)?.nama ?? kuotaJenis}{kuotaYear ? ` ${kuotaYear}` : ''}
             </h2>
             <p className="mt-1 text-sm text-slate-500">
               Saldo awal dan setiap pemotongan kuota saat pengajuan cuti disetujui.
             </p>
           </div>
-          {isAdmin && <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-xs font-medium text-slate-600">
+              Jenis cuti
+              <select value={kuotaJenis} onChange={(event) => setKuotaJenis(event.target.value)} className="mt-1 block min-w-40 rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-900">
+                {jenis.filter((item) => item.potong_kuota).map((item) => <option key={item.id} value={item.kode}>{item.kode} · {item.nama}</option>)}
+              </select>
+            </label>
+          {isAdmin && <>
             <label className="text-xs font-medium text-slate-600">
               Reset semua pegawai untuk tahun
               <input type="number" min={1900} max={9999} value={resetYear} onChange={(event) => setResetYear(Number(event.target.value))} className="mt-1 block w-28 rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-900" />
@@ -350,7 +358,8 @@ export default function LaporanPage() {
             <button type="button" onClick={() => setResetModalOpen(true)} disabled={resettingQuota || resetYear < 1900 || resetYear > 9999} className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">
               Reset semua kuota
             </button>
-          </div>}
+          </>}
+          </div>
         </div>
 
         {isAdmin && !fPegawai ? (
