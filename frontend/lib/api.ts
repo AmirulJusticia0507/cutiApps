@@ -120,7 +120,7 @@ export type TransaksiKuota = {
   kode_jenis_cuti: string;
   nama_jenis_cuti: string;
   tahun: number;
-  jenis_transaksi: 'saldo_awal' | 'pemakaian';
+  jenis_transaksi: 'saldo_awal' | 'pemakaian' | 'reset';
   perubahan_hari: number;
   keterangan: string;
   cuti_id?: number;

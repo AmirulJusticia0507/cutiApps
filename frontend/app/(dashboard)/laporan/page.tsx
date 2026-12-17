@@ -21,6 +21,9 @@ export default function LaporanPage() {
   const [ringkasanKuota, setRingkasanKuota] = useState<RingkasanKuota | null>(null);
   const [kuotaLoading, setKuotaLoading] = useState(false);
   const [kuotaYear, setKuotaYear] = useState<number | null>(null);
+  const [resetYear, setResetYear] = useState(new Date().getFullYear());
+  const [resettingQuota, setResettingQuota] = useState(false);
+  const [kuotaRefresh, setKuotaRefresh] = useState(0);
   const [selectedCuti, setSelectedCuti] = useState<Cuti | null>(null);
 
   const [tanggalAwal, setTanggalAwal] = useState('');
@@ -75,6 +78,30 @@ export default function LaporanPage() {
     await load();
   }
 
+  async function resetAllQuota() {
+    if (resettingQuota) return;
+    const confirmed = await confirmAction(
+      `Reset kuota CT tahun ${resetYear}?`,
+      `Pemakaian CT tahun ${resetYear} semua pegawai aktif bernomor WhatsApp di OPD Anda akan dikembalikan ke 0. Pengajuan yang disetujui tetap ada, tetapi pemakaiannya tidak lagi mengurangi saldo tahun ini. Riwayat reset tetap dicatat.`,
+      'Ya, reset kuota',
+    );
+    if (!confirmed) return;
+    setResettingQuota(true);
+    try {
+      const result = await api<{ tahun: number; pegawai_diproses: number }>('/kuota/reset', {
+        method: 'POST',
+        body: { tahun: resetYear },
+      });
+      await notify('success', 'Kuota berhasil direset', `${result.pegawai_diproses} pegawai diproses untuk tahun ${result.tahun}.`);
+      setKuotaRefresh((value) => value + 1);
+      await load();
+    } catch (error) {
+      await notify('error', 'Reset kuota gagal', error instanceof Error ? error.message : 'Silakan coba lagi.');
+    } finally {
+      setResettingQuota(false);
+    }
+  }
+
   useEffect(() => {
     if (user) load();
   }, [user, load]);
@@ -114,7 +141,7 @@ export default function LaporanPage() {
     return () => {
       active = false;
     };
-  }, [selectedPegawaiId, kuotaYear]);
+  }, [selectedPegawaiId, kuotaYear, kuotaRefresh]);
 
   function reset() {
     setTanggalAwal('');
@@ -286,13 +313,24 @@ export default function LaporanPage() {
       </div>
 
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">
-            Rincian Pemakaian Cuti Tahunan{kuotaYear ? ` ${kuotaYear}` : ''}
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Saldo awal dan setiap pemotongan kuota saat pengajuan cuti disetujui.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">
+              Rincian Pemakaian Cuti Tahunan{kuotaYear ? ` ${kuotaYear}` : ''}
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Saldo awal dan setiap pemotongan kuota saat pengajuan cuti disetujui.
+            </p>
+          </div>
+          {isAdmin && <div className="flex flex-wrap items-end gap-2">
+            <label className="text-xs font-medium text-slate-600">
+              Reset semua pegawai untuk tahun
+              <input type="number" min={1900} max={9999} value={resetYear} onChange={(event) => setResetYear(Number(event.target.value))} className="mt-1 block w-28 rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-900" />
+            </label>
+            <button type="button" onClick={resetAllQuota} disabled={resettingQuota || resetYear < 1900 || resetYear > 9999} className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">
+              {resettingQuota ? 'Mereset…' : 'Reset kuota CT'}
+            </button>
+          </div>}
         </div>
 
         {isAdmin && !fPegawai ? (
@@ -347,7 +385,9 @@ export default function LaporanPage() {
                         <td className="px-4 py-3 font-medium text-slate-800">
                           {transaksi.jenis_transaksi === 'saldo_awal'
                             ? 'Saldo awal'
-                            : `Pemakaian cuti${transaksi.cuti_id ? ` #${transaksi.cuti_id}` : ''}`}
+                            : transaksi.jenis_transaksi === 'reset'
+                              ? 'Reset kuota'
+                              : `Pemakaian cuti${transaksi.cuti_id ? ` #${transaksi.cuti_id}` : ''}`}
                         </td>
                         <td className="px-4 py-3 text-slate-600">
                           {transaksi.tanggal_awal && transaksi.tanggal_akhir ? (
@@ -361,8 +401,8 @@ export default function LaporanPage() {
                             </>
                           ) : transaksi.keterangan}
                         </td>
-                        <td className={`px-4 py-3 font-medium ${transaksi.jenis_transaksi === 'saldo_awal' ? 'text-amber-700' : 'text-rose-700'}`}>
-                          {transaksi.jenis_transaksi === 'saldo_awal' ? 'Saldo terpakai awal: ' : ''}
+                        <td className={`px-4 py-3 font-medium ${transaksi.jenis_transaksi === 'saldo_awal' ? 'text-amber-700' : transaksi.jenis_transaksi === 'reset' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                          {transaksi.jenis_transaksi === 'saldo_awal' ? 'Saldo terpakai awal: ' : transaksi.jenis_transaksi === 'reset' ? 'Dipulihkan: ' : ''}
                           {Math.abs(transaksi.perubahan_hari)} hari
                         </td>
                         <td className="px-4 py-3 text-slate-500">{formatWaktu(transaksi.created_at)}</td>

@@ -145,6 +145,26 @@ func (h *CutiHandler) KuotaTransaksi(c *gin.Context) {
 	httpx.OK(c, http.StatusOK, ringkasan)
 }
 
+// ResetKuota: POST /api/kuota/reset — reset CT untuk pegawai aktif berakun WhatsApp pada OPD admin.
+func (h *CutiHandler) ResetKuota(c *gin.Context) {
+	claims, _ := middleware.Claims(c)
+	var request struct {
+		Tahun int `json:"tahun"`
+	}
+	if err := c.ShouldBindJSON(&request); err != nil || request.Tahun < 1900 || request.Tahun > 9999 {
+		httpx.Error(c, http.StatusBadRequest, "tahun tidak valid")
+		return
+	}
+
+	jumlah, err := h.repo.ResetKuotaCT(c.Request.Context(), claims.OPDID, request.Tahun, claims.PegawaiID)
+	if err != nil {
+		log.Printf("gagal reset kuota CT tahun %d OPD %d: %v", request.Tahun, claims.OPDID, err)
+		httpx.Error(c, http.StatusInternalServerError, "gagal mereset kuota cuti tahunan")
+		return
+	}
+	httpx.OK(c, http.StatusOK, gin.H{"tahun": request.Tahun, "pegawai_diproses": jumlah})
+}
+
 // Get: GET /api/cuti/:id
 func (h *CutiHandler) Get(c *gin.Context) {
 	claims, _ := middleware.Claims(c)

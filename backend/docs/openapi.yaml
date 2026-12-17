@@ -364,7 +364,7 @@ components:
           type: integer
         jenis_transaksi:
           type: string
-          enum: [saldo_awal, pemakaian]
+          enum: [saldo_awal, pemakaian, reset]
         perubahan_hari:
           type: integer
           description: Negatif untuk hari yang sudah terpakai.
@@ -684,6 +684,35 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+
+  /kuota/reset:
+    post:
+      tags: [Cuti]
+      summary: Reset pemakaian kuota CT seluruh pegawai aktif berakun WhatsApp pada OPD admin
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tahun]
+              properties:
+                tahun:
+                  type: integer
+                  example: 2027
+      responses:
+        '200':
+          description: Kuota berhasil direset dan transaksi penyesuaian dicatat.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   # ──────────────────────────── Pegawai ───────────────────────────
   /pegawai:

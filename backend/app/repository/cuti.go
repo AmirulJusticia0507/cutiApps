@@ -14,6 +14,74 @@ type CutiRepo struct{ db *sql.DB }
 
 func NewCutiRepo(db *sql.DB) *CutiRepo { return &CutiRepo{db: db} }
 
+// ResetKuotaCT memulihkan seluruh pemakaian CT pegawai aktif yang memiliki akun WhatsApp pada OPD admin.
+func (r *CutiRepo) ResetKuotaCT(ctx context.Context, opdID, tahun, adminID int) (int, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+
+	var jenisID, kuotaTahunan int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT id, kuota_tahunan FROM jenis_cuti WHERE kode='CT' AND potong_kuota=true`,
+	).Scan(&jenisID, &kuotaTahunan); err != nil {
+		return 0, err
+	}
+
+	rows, err := tx.QueryContext(ctx,
+		`SELECT id FROM pegawai WHERE opd_id=$1 AND aktif=true AND nomor_wa IS NOT NULL ORDER BY id`, opdID)
+	if err != nil {
+		return 0, err
+	}
+	pegawaiIDs := make([]int, 0)
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		pegawaiIDs = append(pegawaiIDs, id)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return 0, err
+	}
+	rows.Close()
+
+	for _, pegawaiID := range pegawaiIDs {
+		var kuotaCutiID, terpakai int
+		if err := tx.QueryRowContext(ctx,
+			`INSERT INTO kuota_cuti (pegawai_id, jenis_cuti_id, tahun, kuota, terpakai)
+			 VALUES ($1,$2,$3,$4,0)
+			 ON CONFLICT (pegawai_id, jenis_cuti_id, tahun) DO UPDATE SET kuota=EXCLUDED.kuota
+			 RETURNING id, terpakai`, pegawaiID, jenisID, tahun, kuotaTahunan,
+		).Scan(&kuotaCutiID, &terpakai); err != nil {
+			return 0, err
+		}
+		if terpakai == 0 {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE kuota_cuti SET terpakai=0 WHERE id=$1`, kuotaCutiID,
+		); err != nil {
+			return 0, err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO transaksi_kuota (kuota_cuti_id, pegawai_id, jenis_cuti_id, tahun, jenis_transaksi, perubahan_hari, keterangan)
+			 VALUES ($1,$2,$3,$4,'reset',$5,$6)`,
+			kuotaCutiID, pegawaiID, jenisID, tahun, terpakai,
+			fmt.Sprintf("Reset kuota CT tahun %d oleh admin #%d", tahun, adminID),
+		); err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return len(pegawaiIDs), nil
+}
+
 const cutiSelect = `
 SELECT c.id, c.pegawai_id, COALESCE(p.nip, ''), COALESCE(p.nomor_wa, ''), p.nama, c.opd_id,
        o.id, o.kode, o.nama,

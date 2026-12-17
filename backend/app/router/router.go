@@ -82,6 +82,7 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 				admin.GET("/attendance", presensiH.List)
 
 				admin.DELETE("/cuti/:id", cutiH.Delete)
+				admin.POST("/kuota/reset", cutiH.ResetKuota)
 				admin.DELETE("/cuti/:id/lampiran", cutiH.DeleteLampiran)
 				admin.PATCH("/cuti/:id/verifikasi", cutiH.Verifikasi)
 			}
