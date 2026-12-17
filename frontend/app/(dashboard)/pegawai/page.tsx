@@ -109,6 +109,17 @@ export default function PegawaiPage() {
     }
   }
 
+  async function resetBiometric(p: Pegawai) {
+    if (!(await confirmAction('Hapus pendaftaran wajah?', `Data biometrik ${p.nama} akan dihapus. Pegawai perlu mendaftar ulang.`, 'Ya, hapus'))) return;
+    try {
+      await api(`/pegawai/${p.id}/biometrik`, { method: 'DELETE' });
+      await notify('success', 'Data biometrik dihapus', `Pendaftaran wajah ${p.nama} berhasil dihapus.`);
+      await load();
+    } catch (err) {
+      await notify('error', 'Gagal menghapus biometrik', err instanceof Error ? err.message : 'Silakan coba lagi.');
+    }
+  }
+
   if (!isAdmin) {
     return (
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-700">
@@ -229,7 +240,7 @@ export default function PegawaiPage() {
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm print:hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="w-full min-w-[900px] text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3">Nomor WhatsApp</th>
@@ -237,6 +248,7 @@ export default function PegawaiPage() {
                 <th className="px-4 py-3">OPD</th>
                 <th className="px-4 py-3">Role</th>
                 <th className="px-4 py-3">Sisa Kuota CT</th>
+                <th className="px-4 py-3">Biometrik</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
@@ -244,11 +256,11 @@ export default function PegawaiPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">Memuat…</td>
+                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">Memuat…</td>
                 </tr>
               ) : list.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
                     Tidak ada pegawai.
                   </td>
                 </tr>
@@ -272,6 +284,9 @@ export default function PegawaiPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-800">{p.sisa_kuota_ct} hari</td>
+                    <td className="px-4 py-3 text-xs">
+                      <span className={p.biometrik_terdaftar ? 'text-emerald-700' : 'text-slate-400'}>{p.biometrik_terdaftar ? 'Terdaftar' : 'Belum'}</span>
+                    </td>
                     <td className="px-4 py-3">
                       <span
                         className={`text-xs font-medium ${p.aktif ? 'text-emerald-600' : 'text-rose-600'}`}
@@ -281,6 +296,11 @@ export default function PegawaiPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-2">
+                        {p.biometrik_terdaftar && (
+                          <button onClick={() => resetBiometric(p)} className="rounded-md border border-rose-200 px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50">
+                            Hapus wajah
+                          </button>
+                        )}
                         <button
                           onClick={() => openEdit(p)}
                           className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-600 hover:border-sky-400 hover:text-sky-600"

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/url"
@@ -11,43 +12,45 @@ import (
 
 // Config menampung seluruh konfigurasi aplikasi dari environment variable.
 type Config struct {
-	AppPort            string
-	DatabaseURL        string
-	BlobReadWriteToken string
-	BlobOIDCToken      string
-	BlobStoreID        string
-	DBHost             string
-	DBPort             string
-	DBUser             string
-	DBPassword         string
-	DBName             string
-	DBSSLMode          string
-	JWTSecret          string
-	JWTExpireHours     int
-	UploadDir          string
-	MaxUploadMB        int64
-	AllowedOrigins     []string
+	AppPort                string
+	DatabaseURL            string
+	BlobReadWriteToken     string
+	BlobOIDCToken          string
+	BlobStoreID            string
+	DBHost                 string
+	DBPort                 string
+	DBUser                 string
+	DBPassword             string
+	DBName                 string
+	DBSSLMode              string
+	JWTSecret              string
+	BiometricEncryptionKey string
+	JWTExpireHours         int
+	UploadDir              string
+	MaxUploadMB            int64
+	AllowedOrigins         []string
 }
 
 // Load membaca konfigurasi dari environment dengan nilai default yang aman.
 func Load() Config {
 	return Config{
-		AppPort:            env("APP_PORT", "8080"),
-		DatabaseURL:        os.Getenv("DATABASE_URL"),
-		BlobReadWriteToken: os.Getenv("BLOB_READ_WRITE_TOKEN"),
-		BlobOIDCToken:      os.Getenv("VERCEL_OIDC_TOKEN"),
-		BlobStoreID:        os.Getenv("BLOB_STORE_ID"),
-		DBHost:             env("DB_HOST", "localhost"),
-		DBPort:             env("DB_PORT", "5432"),
-		DBUser:             env("DB_USER", "postgres"),
-		DBPassword:         env("DB_PASSWORD", ""),
-		DBName:             env("DB_NAME", "cutiapps"),
-		DBSSLMode:          env("DB_SSLMODE", "disable"),
-		JWTSecret:          env("JWT_SECRET", ""),
-		JWTExpireHours:     envInt("JWT_EXPIRE_HOURS", 24),
-		UploadDir:          env("UPLOAD_DIR", "./uploads"),
-		MaxUploadMB:        int64(envInt("MAX_UPLOAD_MB", 2)),
-		AllowedOrigins:     splitCSV(os.Getenv("CORS_ALLOWED_ORIGINS")),
+		AppPort:                env("APP_PORT", "8080"),
+		DatabaseURL:            os.Getenv("DATABASE_URL"),
+		BlobReadWriteToken:     os.Getenv("BLOB_READ_WRITE_TOKEN"),
+		BlobOIDCToken:          os.Getenv("VERCEL_OIDC_TOKEN"),
+		BlobStoreID:            os.Getenv("BLOB_STORE_ID"),
+		DBHost:                 env("DB_HOST", "localhost"),
+		DBPort:                 env("DB_PORT", "5432"),
+		DBUser:                 env("DB_USER", "postgres"),
+		DBPassword:             env("DB_PASSWORD", ""),
+		DBName:                 env("DB_NAME", "cutiapps"),
+		DBSSLMode:              env("DB_SSLMODE", "disable"),
+		JWTSecret:              env("JWT_SECRET", ""),
+		BiometricEncryptionKey: env("BIOMETRIC_ENCRYPTION_KEY", ""),
+		JWTExpireHours:         envInt("JWT_EXPIRE_HOURS", 24),
+		UploadDir:              env("UPLOAD_DIR", "./uploads"),
+		MaxUploadMB:            int64(envInt("MAX_UPLOAD_MB", 2)),
+		AllowedOrigins:         splitCSV(os.Getenv("CORS_ALLOWED_ORIGINS")),
 	}
 }
 
@@ -67,6 +70,10 @@ func (c Config) Validate() error {
 	}
 	if c.JWTExpireHours < 1 || c.JWTExpireHours > 24 {
 		return errors.New("JWT_EXPIRE_HOURS harus antara 1 dan 24")
+	}
+	biometricKey, err := base64.StdEncoding.DecodeString(c.BiometricEncryptionKey)
+	if err != nil || len(biometricKey) != 32 {
+		return errors.New("BIOMETRIC_ENCRYPTION_KEY wajib berupa base64 dari 32 byte acak")
 	}
 	if c.MaxUploadMB < 1 || c.MaxUploadMB > 10 {
 		return errors.New("MAX_UPLOAD_MB harus antara 1 dan 10")

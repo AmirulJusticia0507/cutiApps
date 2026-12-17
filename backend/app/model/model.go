@@ -20,9 +20,12 @@ const (
 )
 
 type OPD struct {
-	ID   int    `json:"id"`
-	Kode string `json:"kode"`
-	Nama string `json:"nama"`
+	ID                  int      `json:"id"`
+	Kode                string   `json:"kode"`
+	Nama                string   `json:"nama"`
+	LokasiKantorLat     *float64 `json:"lokasi_kantor_lat"`
+	LokasiKantorLng     *float64 `json:"lokasi_kantor_lng"`
+	RadiusPresensiMeter int      `json:"radius_presensi_meter"`
 }
 
 type JenisCuti struct {
@@ -36,18 +39,34 @@ type JenisCuti struct {
 }
 
 type Pegawai struct {
-	ID           int    `json:"id"`
-	NIP          string `json:"nip,omitempty"`
-	NomorWA      string `json:"nomor_wa"`
-	Nama         string `json:"nama"`
-	OPDID        int    `json:"opd_id"`
-	Role         int    `json:"role"`
-	PasswordHash string `json:"-"`
-	Aktif        bool   `json:"aktif"`
-	OPD          *OPD   `json:"opd,omitempty"`
-	SisaKuotaCT  int    `json:"sisa_kuota_ct"`
-	CreatedAt    string `json:"created_at,omitempty"`
-	UpdatedAt    string `json:"updated_at,omitempty"`
+	ID                 int    `json:"id"`
+	NIP                string `json:"nip,omitempty"`
+	NomorWA            string `json:"nomor_wa"`
+	Nama               string `json:"nama"`
+	OPDID              int    `json:"opd_id"`
+	Role               int    `json:"role"`
+	PasswordHash       string `json:"-"`
+	Aktif              bool   `json:"aktif"`
+	OPD                *OPD   `json:"opd,omitempty"`
+	SisaKuotaCT        int    `json:"sisa_kuota_ct"`
+	BiometrikTerdaftar bool   `json:"biometrik_terdaftar"`
+	CreatedAt          string `json:"created_at,omitempty"`
+	UpdatedAt          string `json:"updated_at,omitempty"`
+}
+
+type Presensi struct {
+	ID               int64    `json:"id"`
+	PegawaiID        int      `json:"pegawai_id"`
+	NamaPegawai      string   `json:"nama_pegawai,omitempty"`
+	Tanggal          string   `json:"tanggal"`
+	MasukPada        *string  `json:"masuk_pada"`
+	MasukLat         *float64 `json:"masuk_lat,omitempty"`
+	MasukLng         *float64 `json:"masuk_lng,omitempty"`
+	MasukJarakMeter  *float64 `json:"masuk_jarak_kantor_meter,omitempty"`
+	PulangPada       *string  `json:"pulang_pada"`
+	PulangLat        *float64 `json:"pulang_lat,omitempty"`
+	PulangLng        *float64 `json:"pulang_lng,omitempty"`
+	PulangJarakMeter *float64 `json:"pulang_jarak_kantor_meter,omitempty"`
 }
 
 type PasswordHistory struct {

@@ -37,6 +37,7 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 	refH := handler.NewReferensiHandler(repos.Referensi)
 	pegH := handler.NewPegawaiHandler(repos.Pegawai, repos.PasswordHistory)
 	cutiH := handler.NewCutiHandler(repos.Cuti, repos.Pegawai, repos.Referensi, cfg)
+	presensiH := handler.NewPresensiHandler(repos.Presensi, repos.Pegawai, repos.Referensi, cfg)
 
 	api := r.Group("/api")
 	{
@@ -52,6 +53,13 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 			authed.GET("/auth/me", authH.Me)
 			authed.PUT("/auth/password", authH.ChangePassword)
 			authed.GET("/auth/password/history", authH.History)
+			authed.GET("/attendance/status", presensiH.Status)
+			authed.GET("/attendance/settings", presensiH.OfficeSettings)
+			authed.POST("/attendance/challenge", presensiH.CreateChallenge)
+			authed.POST("/attendance/biometric", presensiH.EnrollBiometric)
+			authed.DELETE("/attendance/biometric", presensiH.DeleteOwnBiometric)
+			authed.POST("/attendance/check-in", presensiH.CheckIn)
+			authed.POST("/attendance/check-out", presensiH.CheckOut)
 
 			authed.GET("/opd", refH.ListOPD)
 			authed.GET("/jenis-cuti", refH.ListJenisCuti)
@@ -69,6 +77,9 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 				admin.DELETE("/pegawai/:id", pegH.Delete)
 				admin.POST("/pegawai/:id/reset-password", pegH.ResetPassword)
 				admin.GET("/pegawai/:id/password-history", pegH.PasswordHistory)
+				admin.DELETE("/pegawai/:id/biometrik", presensiH.ResetBiometric)
+				admin.PUT("/attendance/settings", presensiH.UpdateOfficeSettings)
+				admin.GET("/attendance", presensiH.List)
 
 				admin.DELETE("/cuti/:id", cutiH.Delete)
 				admin.PATCH("/cuti/:id/verifikasi", cutiH.Verifikasi)
@@ -92,4 +103,5 @@ type Repos struct {
 	Cuti            *repository.CutiRepo
 	Referensi       *repository.ReferensiRepo
 	PasswordHistory *repository.PasswordHistoryRepo
+	Presensi        *repository.PresensiRepo
 }

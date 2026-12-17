@@ -13,7 +13,7 @@ type ReferensiRepo struct{ db *sql.DB }
 func NewReferensiRepo(db *sql.DB) *ReferensiRepo { return &ReferensiRepo{db: db} }
 
 func (r *ReferensiRepo) ListOPD(ctx context.Context) ([]model.OPD, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT id, kode, nama FROM opd ORDER BY kode`)
+	rows, err := r.db.QueryContext(ctx, `SELECT id, kode, nama, lokasi_kantor_lat, lokasi_kantor_lng, radius_presensi_meter FROM opd ORDER BY kode`)
 	if err != nil {
 		return nil, err
 	}
@@ -22,12 +22,28 @@ func (r *ReferensiRepo) ListOPD(ctx context.Context) ([]model.OPD, error) {
 	var out []model.OPD
 	for rows.Next() {
 		var o model.OPD
-		if err := rows.Scan(&o.ID, &o.Kode, &o.Nama); err != nil {
+		if err := rows.Scan(&o.ID, &o.Kode, &o.Nama, &o.LokasiKantorLat, &o.LokasiKantorLng, &o.RadiusPresensiMeter); err != nil {
 			return nil, err
 		}
 		out = append(out, o)
 	}
 	return out, rows.Err()
+}
+
+func (r *ReferensiRepo) GetOPD(ctx context.Context, id int) (model.OPD, error) {
+	var o model.OPD
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id, kode, nama, lokasi_kantor_lat, lokasi_kantor_lng, radius_presensi_meter FROM opd WHERE id=$1`, id,
+	).Scan(&o.ID, &o.Kode, &o.Nama, &o.LokasiKantorLat, &o.LokasiKantorLng, &o.RadiusPresensiMeter)
+	return o, err
+}
+
+func (r *ReferensiRepo) UpdateLokasiOPD(ctx context.Context, id int, lat, lng float64, radius int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE opd SET lokasi_kantor_lat=$1, lokasi_kantor_lng=$2, radius_presensi_meter=$3 WHERE id=$4`,
+		lat, lng, radius, id,
+	)
+	return err
 }
 
 func (r *ReferensiRepo) CreateOPD(ctx context.Context, kode, nama string) (model.OPD, error) {

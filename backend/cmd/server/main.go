@@ -36,6 +36,7 @@ func main() {
 		Cuti:            repository.NewCutiRepo(db),
 		Referensi:       repository.NewReferensiRepo(db),
 		PasswordHistory: repository.NewPasswordHistoryRepo(db),
+		Presensi:        repository.NewPresensiRepo(db),
 	}
 
 	r := router.New(cfg, mgr, repos)

@@ -15,6 +15,7 @@ type NavItem = { href: string; label: string; icon: string; adminOnly?: boolean 
 const NAV: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: '🏠' },
   { href: '/pengajuan', label: 'Pengajuan Cuti', icon: '📝' },
+  { href: '/absensi', label: 'Presensi', icon: '📍' },
   { href: '/verifikasi', label: 'Verifikasi Cuti', icon: '✅', adminOnly: true },
   { href: '/pegawai', label: 'Master Pegawai', icon: '👥', adminOnly: true },
   { href: '/laporan', label: 'Laporan Cuti', icon: '📊' },

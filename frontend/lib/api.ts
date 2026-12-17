@@ -5,12 +5,20 @@ export type User = {
   nama: string;
   role: number;
   opd_id: number;
-  opd?: { id: number; kode: string; nama: string };
+  opd?: OPD;
   sisa_kuota_ct: number;
+  biometrik_terdaftar?: boolean;
   aktif: boolean;
 };
 
-export type OPD = { id: number; kode: string; nama: string };
+export type OPD = {
+  id: number;
+  kode: string;
+  nama: string;
+  lokasi_kantor_lat?: number | null;
+  lokasi_kantor_lng?: number | null;
+  radius_presensi_meter?: number;
+};
 
 export type JenisCuti = {
   id: number;
@@ -32,6 +40,36 @@ export type Pegawai = {
   aktif: boolean;
   opd?: OPD;
   sisa_kuota_ct: number;
+  biometrik_terdaftar?: boolean;
+};
+
+export type Presensi = {
+  id: number;
+  pegawai_id: number;
+  nama_pegawai?: string;
+  tanggal: string;
+  masuk_pada: string | null;
+  masuk_lat?: number | null;
+  masuk_lng?: number | null;
+  masuk_jarak_kantor_meter?: number | null;
+  pulang_pada: string | null;
+  pulang_lat?: number | null;
+  pulang_lng?: number | null;
+  pulang_jarak_kantor_meter?: number | null;
+};
+
+export type PresensiStatus = {
+  biometrik_terdaftar: boolean;
+  presensi_hari_ini: Presensi | null;
+  lokasi_terkonfigurasi: boolean;
+  radius_presensi_meter: number;
+};
+
+export type TantanganWajah = {
+  id: string;
+  aksi: 'daftar_wajah' | 'masuk' | 'pulang';
+  urutan: ('kiri' | 'kanan' | 'atas' | 'bawah')[];
+  berlaku_detik: number;
 };
 
 export type AksiPassword = 'dibuat' | 'ubah_sendiri' | 'ubah_admin' | 'reset_admin';

@@ -14,7 +14,8 @@ func NewPegawaiRepo(db *sql.DB) *PegawaiRepo { return &PegawaiRepo{db: db} }
 const pegawaiSelect = `
 SELECT p.id, COALESCE(p.nip, ''), COALESCE(p.nomor_wa, ''), p.nama, p.opd_id, p.role, p.password_hash, p.aktif,
        o.id, o.kode, o.nama,
-       COALESCE(kc.kuota - kc.terpakai, 0) AS sisa_ct
+       COALESCE(kc.kuota - kc.terpakai, 0) AS sisa_ct,
+       EXISTS (SELECT 1 FROM pegawai_biometrik pb WHERE pb.pegawai_id=p.id) AS biometrik_terdaftar
 FROM pegawai p
 JOIN opd o ON o.id = p.opd_id
 LEFT JOIN jenis_cuti jc ON jc.kode = 'CT'
@@ -29,7 +30,7 @@ func scanPegawai(sc interface{ Scan(...any) error }) (model.Pegawai, error) {
 	var o model.OPD
 	err := sc.Scan(
 		&p.ID, &p.NIP, &p.NomorWA, &p.Nama, &p.OPDID, &p.Role, &p.PasswordHash, &p.Aktif,
-		&o.ID, &o.Kode, &o.Nama, &p.SisaKuotaCT,
+		&o.ID, &o.Kode, &o.Nama, &p.SisaKuotaCT, &p.BiometrikTerdaftar,
 	)
 	if err != nil {
 		return p, err

@@ -54,6 +54,7 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 			Cuti:            repository.NewCutiRepo(db),
 			Referensi:       repository.NewReferensiRepo(db),
 			PasswordHistory: repository.NewPasswordHistoryRepo(db),
+			Presensi:        repository.NewPresensiRepo(db),
 		}
 		app = router.New(cfg, mgr, repos)
 	})
