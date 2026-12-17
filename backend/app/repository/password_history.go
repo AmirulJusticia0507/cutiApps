@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"cutiapps/backend/internal/model"
+	"cutiapps/backend/app/model"
 )
 
 type PasswordHistoryRepo struct{ db *sql.DB }

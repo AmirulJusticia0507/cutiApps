@@ -4,11 +4,11 @@ import (
 	"log"
 	"os"
 
-	"cutiapps/backend/internal/auth"
-	"cutiapps/backend/internal/config"
-	"cutiapps/backend/internal/database"
-	"cutiapps/backend/internal/repository"
-	"cutiapps/backend/internal/router"
+	"cutiapps/backend/app/auth"
+	"cutiapps/backend/app/config"
+	"cutiapps/backend/app/database"
+	"cutiapps/backend/app/repository"
+	"cutiapps/backend/app/router"
 )
 
 func main() {
@@ -23,8 +23,10 @@ func main() {
 	}
 	defer db.Close()
 
-	if err := os.MkdirAll(cfg.UploadDir, 0o755); err != nil {
-		log.Fatalf("gagal menyiapkan folder upload: %v", err)
+	if cfg.BlobReadWriteToken == "" && cfg.BlobOIDCToken == "" {
+		if err := os.MkdirAll(cfg.UploadDir, 0o755); err != nil {
+			log.Fatalf("gagal menyiapkan folder upload: %v", err)
+		}
 	}
 
 	mgr := auth.NewManager(cfg.JWTSecret, cfg.JWTExpireHours)

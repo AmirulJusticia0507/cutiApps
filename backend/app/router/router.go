@@ -6,12 +6,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cutiapps/backend/internal/auth"
-	"cutiapps/backend/internal/config"
-	"cutiapps/backend/internal/handler"
-	"cutiapps/backend/internal/middleware"
-	"cutiapps/backend/internal/model"
-	"cutiapps/backend/internal/repository"
+	"cutiapps/backend/app/auth"
+	"cutiapps/backend/app/config"
+	"cutiapps/backend/app/handler"
+	"cutiapps/backend/app/middleware"
+	"cutiapps/backend/app/model"
+	"cutiapps/backend/app/repository"
 )
 
 // New menyusun seluruh route API.

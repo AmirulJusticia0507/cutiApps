@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/index?__route=:path*"
+    }
+  ],
+  "functions": {
+    "api/index.go": {
+      "regions": ["iad1"],
+      "maxDuration": 60
+    }
+  }
+}

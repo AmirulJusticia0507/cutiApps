@@ -2,12 +2,14 @@ package middleware
 
 import (
 	"net/http"
+	"path"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
-	"cutiapps/backend/internal/httpx"
+	"cutiapps/backend/app/httpx"
 )
 
 func SecurityHeaders() gin.HandlerFunc {
@@ -27,7 +29,18 @@ func CORS(allowedOrigins []string) gin.HandlerFunc {
 	}
 	return func(c *gin.Context) {
 		origin := c.GetHeader("Origin")
-		if _, ok := allowed[origin]; ok {
+		_, ok := allowed[origin]
+		if !ok {
+			for pattern := range allowed {
+				if strings.Contains(pattern, "*") {
+					if matched, _ := path.Match(pattern, origin); matched {
+						ok = true
+						break
+					}
+				}
+			}
+		}
+		if ok {
 			c.Header("Access-Control-Allow-Origin", origin)
 			c.Header("Vary", "Origin")
 			c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")

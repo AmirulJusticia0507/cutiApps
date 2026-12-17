@@ -6,9 +6,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cutiapps/backend/internal/auth"
-	"cutiapps/backend/internal/httpx"
-	"cutiapps/backend/internal/model"
+	"cutiapps/backend/app/auth"
+	"cutiapps/backend/app/httpx"
+	"cutiapps/backend/app/model"
 )
 
 const ClaimsKey = "claims"

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
@@ -19,12 +20,13 @@ import (
 	pdfapi "github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/phpdave11/gofpdf"
 
-	"cutiapps/backend/internal/config"
-	"cutiapps/backend/internal/httpx"
-	"cutiapps/backend/internal/middleware"
-	"cutiapps/backend/internal/model"
-	"cutiapps/backend/internal/repository"
-	"cutiapps/backend/internal/service"
+	"cutiapps/backend/app/config"
+	"cutiapps/backend/app/httpx"
+	"cutiapps/backend/app/middleware"
+	"cutiapps/backend/app/model"
+	"cutiapps/backend/app/repository"
+	"cutiapps/backend/app/service"
+	"cutiapps/backend/app/storage"
 )
 
 type CutiHandler struct {
@@ -32,10 +34,14 @@ type CutiHandler struct {
 	pegawai   *repository.PegawaiRepo
 	referensi *repository.ReferensiRepo
 	cfg       config.Config
+	blob      *storage.VercelBlob
 }
 
 func NewCutiHandler(c *repository.CutiRepo, p *repository.PegawaiRepo, r *repository.ReferensiRepo, cfg config.Config) *CutiHandler {
-	return &CutiHandler{repo: c, pegawai: p, referensi: r, cfg: cfg}
+	return &CutiHandler{
+		repo: c, pegawai: p, referensi: r, cfg: cfg,
+		blob: storage.NewVercelBlob(cfg.BlobReadWriteToken, cfg.BlobOIDCToken, cfg.BlobStoreID),
+	}
 }
 
 // List: GET /api/cuti (laporan + filter)
@@ -487,10 +493,36 @@ func (h *CutiHandler) Lampiran(c *gin.Context) {
 	}
 
 	path := filepath.Join(h.cfg.UploadDir, filepath.Base(cuti.LampiranPath))
-	if _, err := os.Stat(path); err != nil {
+	cleanup := func() {}
+	if h.blob != nil && strings.HasPrefix(cuti.LampiranPath, "https://") {
+		remote, err := h.blob.Get(c.Request.Context(), cuti.LampiranPath)
+		if err != nil {
+			httpx.Error(c, http.StatusNotFound, "berkas lampiran tidak ditemukan")
+			return
+		}
+		tmp, err := os.CreateTemp("", "cutiapps-lampiran-*.pdf")
+		if err != nil {
+			remote.Close()
+			httpx.Error(c, http.StatusInternalServerError, "gagal menyiapkan lampiran PDF")
+			return
+		}
+		path = tmp.Name()
+		_, copyErr := io.Copy(tmp, remote)
+		remote.Close()
+		if closeErr := tmp.Close(); copyErr == nil {
+			copyErr = closeErr
+		}
+		if copyErr != nil {
+			os.Remove(path)
+			httpx.Error(c, http.StatusInternalServerError, "gagal menyiapkan lampiran PDF")
+			return
+		}
+		cleanup = func() { _ = os.Remove(path) }
+	} else if _, err := os.Stat(path); err != nil {
 		httpx.Error(c, http.StatusNotFound, "berkas lampiran tidak ditemukan")
 		return
 	}
+	defer cleanup()
 
 	merged, err := h.buildLampiranPDF(cuti, path)
 	if err != nil {
@@ -679,6 +711,12 @@ func (h *CutiHandler) removeLampiran(name string) {
 	if name == "" {
 		return
 	}
+	if h.blob != nil && strings.HasPrefix(name, "https://") {
+		if err := h.blob.Delete(context.Background(), name); err != nil {
+			log.Printf("gagal menghapus lampiran cloud: %v", err)
+		}
+		return
+	}
 	path := filepath.Join(h.cfg.UploadDir, filepath.Base(name))
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		log.Printf("gagal menghapus lampiran %s: %v", path, err)
@@ -707,7 +745,9 @@ func (h *CutiHandler) saveLampiran(fh *multipart.FileHeader) (string, error) {
 	}
 
 	if err := os.MkdirAll(h.cfg.UploadDir, 0o755); err != nil {
-		return "", fmt.Errorf("gagal menyiapkan penyimpanan lampiran")
+		if h.blob == nil {
+			return "", fmt.Errorf("gagal menyiapkan penyimpanan lampiran")
+		}
 	}
 
 	buf := make([]byte, 8)
@@ -715,6 +755,14 @@ func (h *CutiHandler) saveLampiran(fh *multipart.FileHeader) (string, error) {
 		return "", fmt.Errorf("gagal membuat nama berkas")
 	}
 	name := fmt.Sprintf("%d_%s.pdf", timeNowUnix(), hex.EncodeToString(buf))
+	if h.blob != nil {
+		src2, err := fh.Open()
+		if err != nil {
+			return "", fmt.Errorf("gagal membaca lampiran")
+		}
+		defer src2.Close()
+		return h.blob.Put(context.Background(), name, src2, fh.Size)
+	}
 	dst := filepath.Join(h.cfg.UploadDir, name)
 
 	// Buka ulang file dan salin utuh.

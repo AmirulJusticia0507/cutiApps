@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 
-	"cutiapps/backend/internal/model"
-	"cutiapps/backend/internal/service"
+	"cutiapps/backend/app/model"
+	"cutiapps/backend/app/service"
 )
 
 type ReferensiRepo struct{ db *sql.DB }

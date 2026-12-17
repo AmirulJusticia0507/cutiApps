@@ -6,7 +6,7 @@ import (
 
 	_ "github.com/lib/pq"
 
-	"cutiapps/backend/internal/config"
+	"cutiapps/backend/app/config"
 )
 
 // Connect membuka koneksi PostgreSQL dan memastikan koneksi sehat.

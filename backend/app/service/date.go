@@ -3,7 +3,7 @@ package service
 import (
 	"time"
 
-	"cutiapps/backend/internal/model"
+	"cutiapps/backend/app/model"
 )
 
 const DateLayout = "2006-01-02"

@@ -10,10 +10,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
 
-	"cutiapps/backend/internal/httpx"
-	"cutiapps/backend/internal/middleware"
-	"cutiapps/backend/internal/model"
-	"cutiapps/backend/internal/repository"
+	"cutiapps/backend/app/httpx"
+	"cutiapps/backend/app/middleware"
+	"cutiapps/backend/app/model"
+	"cutiapps/backend/app/repository"
 )
 
 type PegawaiHandler struct {

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"cutiapps/backend/internal/model"
-	"cutiapps/backend/internal/service"
+	"cutiapps/backend/app/model"
+	"cutiapps/backend/app/service"
 )
 
 type CutiRepo struct{ db *sql.DB }

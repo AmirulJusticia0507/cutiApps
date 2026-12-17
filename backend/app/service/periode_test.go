@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"cutiapps/backend/internal/model"
+	"cutiapps/backend/app/model"
 )
 
 func TestBentrok(t *testing.T) {

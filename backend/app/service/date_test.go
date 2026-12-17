@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"cutiapps/backend/internal/model"
+	"cutiapps/backend/app/model"
 )
 
 func mustDate(t *testing.T, value string) time.Time {
