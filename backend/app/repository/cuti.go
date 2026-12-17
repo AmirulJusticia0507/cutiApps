@@ -125,7 +125,7 @@ func (r *CutiRepo) ResetKuotaCuti(ctx context.Context, opdID, actorID, tahun int
 	}
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO admin_action_logs (opd_id, actor_id, action, target_pegawai_ids, detail)
-		 VALUES ($1, $2, 'reset_kuota', $3, jsonb_build_object('tahun', $4, 'transaksi_dihapus', $5))`,
+		 VALUES ($1, $2, 'reset_kuota', $3, jsonb_build_object('tahun', $4::integer, 'transaksi_dihapus', $5::integer))`,
 		opdID, actorID, pq.Array(selectedPegawaiIDs), tahun, deletedTransactions,
 	); err != nil {
 		return 0, err
