@@ -306,7 +306,12 @@ export default function PengajuanPage() {
                       <StatusBadge status={c.status} />
                     </td>
                     <td className="px-4 py-3">
-                      <LampiranButton cutiId={c.id} disabled={!c.lampiran_url} />
+                      <LampiranButton
+                        cutiId={c.id}
+                        disabled={!c.lampiran_url}
+                        canDelete={isAdmin && c.status !== 2}
+                        onDeleted={loadList}
+                      />
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-2">

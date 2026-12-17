@@ -213,6 +213,18 @@ func (r *CutiRepo) Delete(ctx context.Context, id int) (int64, error) {
 	return res.RowsAffected()
 }
 
+func (r *CutiRepo) ClearLampiran(ctx context.Context, id int, expectedPath string) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE cuti SET lampiran_path=NULL, updated_at=now()
+		 WHERE id=$1 AND lampiran_path=$2 AND status<>$3`,
+		id, expectedPath, model.StatusDisetujui,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // CekBentrok memastikan pegawai tidak memiliki pengajuan cuti lain
 // (status pengajuan/disetujui) yang tanggalnya beririsan dengan rentang
 // [awal, akhir]. excludeID diisi saat edit agar data yang sedang diubah

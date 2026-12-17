@@ -465,6 +465,51 @@ func (h *CutiHandler) Delete(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+// DeleteLampiran menghapus lampiran tanpa menghapus data pengajuan.
+func (h *CutiHandler) DeleteLampiran(c *gin.Context) {
+	id := pathID(c)
+	if id == 0 {
+		httpx.Error(c, http.StatusBadRequest, "id tidak valid")
+		return
+	}
+
+	cuti, err := h.repo.FindByID(c.Request.Context(), id)
+	if err == sql.ErrNoRows {
+		httpx.Error(c, http.StatusNotFound, "data cuti tidak ditemukan")
+		return
+	}
+	if err != nil {
+		httpx.Error(c, http.StatusInternalServerError, "gagal mengambil data cuti")
+		return
+	}
+
+	claims, _ := middleware.Claims(c)
+	if cuti.OPDID != claims.OPDID {
+		httpx.Error(c, http.StatusForbidden, "tidak dapat menghapus lampiran di luar OPD Anda")
+		return
+	}
+	if cuti.Status == model.StatusDisetujui {
+		httpx.Error(c, http.StatusBadRequest, "lampiran pengajuan yang sudah disetujui bersifat final")
+		return
+	}
+	if cuti.LampiranPath == "" {
+		httpx.Error(c, http.StatusNotFound, "lampiran tidak tersedia")
+		return
+	}
+
+	rows, err := h.repo.ClearLampiran(c.Request.Context(), id, cuti.LampiranPath)
+	if err != nil {
+		httpx.Error(c, http.StatusInternalServerError, "gagal menghapus lampiran")
+		return
+	}
+	if rows == 0 {
+		httpx.Error(c, http.StatusConflict, "lampiran sudah berubah; muat ulang data cuti")
+		return
+	}
+	h.removeLampiran(cuti.LampiranPath)
+	c.Status(http.StatusNoContent)
+}
+
 // Lampiran: GET /api/cuti/:id/lampiran
 func (h *CutiHandler) Lampiran(c *gin.Context) {
 	claims, _ := middleware.Claims(c)

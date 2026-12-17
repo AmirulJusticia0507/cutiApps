@@ -242,7 +242,12 @@ export default function LaporanPage() {
                     <td className="px-4 py-3 font-medium text-slate-800">{c.jumlah_hari}</td>
                     <td className="px-4 py-3"><StatusBadge status={c.status} /></td>
                     <td className="px-4 py-3">
-                      <LampiranButton cutiId={c.id} disabled={!c.lampiran_url} />
+                      <LampiranButton
+                        cutiId={c.id}
+                        disabled={!c.lampiran_url}
+                        canDelete={isAdmin && c.status !== 2}
+                        onDeleted={load}
+                      />
                     </td>
                   </tr>
                 ))

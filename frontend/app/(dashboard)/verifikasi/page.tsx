@@ -75,6 +75,11 @@ export default function VerifikasiPage() {
     }
   }
 
+  async function onLampiranDeleted(cutiId: number) {
+    setSelected((current) => current?.id === cutiId ? { ...current, lampiran_url: null } : current);
+    await load();
+  }
+
   if (!isAdmin) {
     return (
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-700">
@@ -182,7 +187,12 @@ export default function VerifikasiPage() {
                     <td className="px-4 py-3 font-medium text-slate-800">{c.jumlah_hari}</td>
                     <td className="px-4 py-3"><StatusBadge status={c.status} /></td>
                     <td className="px-4 py-3">
-                      <LampiranButton cutiId={c.id} disabled={!c.lampiran_url} />
+                      <LampiranButton
+                        cutiId={c.id}
+                        disabled={!c.lampiran_url}
+                        canDelete={c.status !== 2}
+                        onDeleted={() => onLampiranDeleted(c.id)}
+                      />
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button
@@ -236,7 +246,12 @@ export default function VerifikasiPage() {
 
             <div className="flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-2">
               <span className="text-sm text-slate-600">Lampiran:</span>
-              <LampiranButton cutiId={selected.id} disabled={!selected.lampiran_url} />
+              <LampiranButton
+                cutiId={selected.id}
+                disabled={!selected.lampiran_url}
+                canDelete={selected.status !== 2}
+                onDeleted={() => onLampiranDeleted(selected.id)}
+              />
               {!selected.lampiran_url && (
                 <span className="text-xs text-slate-400">Tidak ada lampiran</span>
               )}
