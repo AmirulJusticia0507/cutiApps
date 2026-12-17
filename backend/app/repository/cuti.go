@@ -12,6 +12,8 @@ import (
 
 type CutiRepo struct{ db *sql.DB }
 
+const cutiApprovalLockNamespace = 112959137
+
 func NewCutiRepo(db *sql.DB) *CutiRepo { return &CutiRepo{db: db} }
 
 // ResetKuotaCuti memulihkan semua jenis kuota pegawai aktif berakun WhatsApp pada OPD admin.
@@ -384,6 +386,15 @@ func (r *CutiRepo) Verifikasi(ctx context.Context, id, verifierID, status int, c
 	}
 
 	if status == model.StatusDisetujui {
+		// Serialisasi persetujuan per pegawai. Tanpa lock ini, dua transaksi
+		// untuk pengajuan berbeda dapat sama-sama lolos pemeriksaan bentrok.
+		var lockAcquired bool
+		if err := tx.QueryRowContext(ctx,
+			`SELECT pg_advisory_xact_lock($1, $2) IS NULL`, cutiApprovalLockNamespace, pegawaiID,
+		).Scan(&lockAcquired); err != nil {
+			return err
+		}
+
 		// Cegah dua cuti disetujui yang tanggalnya saling beririsan.
 		var bentrok bool
 		if err := tx.QueryRowContext(ctx,
