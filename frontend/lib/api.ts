@@ -123,6 +123,28 @@ export type RingkasanCutiPerJenis = {
   hari_disetujui: number;
 };
 
+export type Notifikasi = {
+  id: number;
+  cuti_id?: number;
+  jenis: string;
+  judul: string;
+  pesan: string;
+  dibaca_at: string | null;
+  dibuat_at: string;
+};
+
+export type KalenderCuti = {
+  id: number;
+  pegawai_id: number;
+  nama_pegawai: string;
+  kode_jenis_cuti: string;
+  nama_jenis_cuti: string;
+  tanggal_awal: string;
+  tanggal_akhir: string;
+  jumlah_hari: number;
+  status: number;
+};
+
 export type CutiList = {
   data: Cuti[];
   total: number;

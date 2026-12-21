@@ -40,6 +40,7 @@ func main() {
 		Presensi:        repository.NewPresensiRepo(db),
 		Security:        repository.NewSecurityRepo(db),
 		Passkey:         repository.NewPasskeyRepo(db),
+		Notifications:   repository.NewNotificationRepo(db),
 	}
 
 	r := router.New(cfg, mgr, repos)

@@ -122,6 +122,28 @@ type RingkasanCutiPerJenis struct {
 	HariDisetujui      int    `json:"hari_disetujui"`
 }
 
+type Notifikasi struct {
+	ID       int64   `json:"id"`
+	CutiID   *int    `json:"cuti_id,omitempty"`
+	Jenis    string  `json:"jenis"`
+	Judul    string  `json:"judul"`
+	Pesan    string  `json:"pesan"`
+	DibacaAt *string `json:"dibaca_at"`
+	DibuatAt string  `json:"dibuat_at"`
+}
+
+type KalenderCuti struct {
+	ID           int    `json:"id"`
+	PegawaiID    int    `json:"pegawai_id"`
+	NamaPegawai  string `json:"nama_pegawai"`
+	KodeJenis    string `json:"kode_jenis_cuti"`
+	NamaJenis    string `json:"nama_jenis_cuti"`
+	TanggalAwal  string `json:"tanggal_awal"`
+	TanggalAkhir string `json:"tanggal_akhir"`
+	JumlahHari   int    `json:"jumlah_hari"`
+	Status       int    `json:"status"`
+}
+
 type TransaksiKuota struct {
 	ID             int64   `json:"id"`
 	PegawaiID      int     `json:"pegawai_id"`

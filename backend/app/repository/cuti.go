@@ -318,6 +318,7 @@ func (r *CutiRepo) FindByID(ctx context.Context, id int) (*model.Cuti, error) {
 type CutiCreate struct {
 	PegawaiID    int
 	OPDID        int
+	SubmittedBy  int
 	JenisCutiID  int
 	TanggalAwal  string
 	TanggalAkhir string
@@ -327,15 +328,33 @@ type CutiCreate struct {
 }
 
 func (r *CutiRepo) Create(ctx context.Context, c CutiCreate) (int, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+
 	var id int
-	err := r.db.QueryRowContext(ctx,
+	err = tx.QueryRowContext(ctx,
 		`INSERT INTO cuti (pegawai_id, opd_id, jenis_cuti_id, tanggal_awal, tanggal_akhir,
 		                   jumlah_hari, alasan, lampiran_path, status)
 		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
 		c.PegawaiID, c.OPDID, c.JenisCutiID, c.TanggalAwal, c.TanggalAkhir,
 		c.JumlahHari, c.Alasan, nullIfEmpty(c.LampiranPath), model.StatusPengajuan,
 	).Scan(&id)
-	return id, err
+	if err != nil {
+		return 0, err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO notifications (recipient_pegawai_id, cuti_id, kind, title, message)
+		 SELECT p.id, $1, 'cuti_baru', 'Pengajuan cuti baru', $2
+		 FROM pegawai p
+		 WHERE p.opd_id=$3 AND p.role=$4 AND p.aktif=true AND p.id<>$5`,
+		id, fmt.Sprintf("Pengajuan cuti #%d menunggu verifikasi.", id), c.OPDID, model.RoleAdmin, c.SubmittedBy,
+	); err != nil {
+		return 0, err
+	}
+	return id, tx.Commit()
 }
 
 type CutiUpdate struct {
@@ -415,18 +434,18 @@ func (r *CutiRepo) Verifikasi(ctx context.Context, id, verifierID, status int, c
 	defer tx.Rollback()
 
 	var pegawaiID, jenisID, jumlah int
-	var awalStr, akhirStr, metodeHitung string
+	var awalStr, akhirStr, metodeHitung, jenisNama string
 	var potongKuota bool
 	err = tx.QueryRowContext(ctx,
 		`SELECT c.pegawai_id, c.jenis_cuti_id, c.jumlah_hari,
 		        to_char(c.tanggal_awal,'YYYY-MM-DD'), to_char(c.tanggal_akhir,'YYYY-MM-DD'),
-		        jc.metode_hitung, jc.potong_kuota
+		        jc.metode_hitung, jc.potong_kuota, jc.nama
 		 FROM cuti c
 		 JOIN jenis_cuti jc ON jc.id = c.jenis_cuti_id
 		 WHERE c.id=$1 AND c.status=$2
 		 FOR UPDATE OF c`,
 		id, model.StatusPengajuan,
-	).Scan(&pegawaiID, &jenisID, &jumlah, &awalStr, &akhirStr, &metodeHitung, &potongKuota)
+	).Scan(&pegawaiID, &jenisID, &jumlah, &awalStr, &akhirStr, &metodeHitung, &potongKuota, &jenisNama)
 	if err == sql.ErrNoRows {
 		return ErrNotFound
 	}
@@ -551,8 +570,52 @@ func (r *CutiRepo) Verifikasi(ctx context.Context, id, verifierID, status int, c
 	if n == 0 {
 		return ErrNotFound
 	}
+	judul := "Pengajuan cuti disetujui"
+	kind := "cuti_disetujui"
+	if status == model.StatusDitolak {
+		judul = "Pengajuan cuti ditolak"
+		kind = "cuti_ditolak"
+	}
+	pesan := fmt.Sprintf("%s tanggal %s sampai %s.", jenisNama, awalStr, akhirStr)
+	if status == model.StatusDitolak && strings.TrimSpace(catatan) != "" {
+		pesan += " Catatan: " + strings.TrimSpace(catatan)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO notifications (recipient_pegawai_id, cuti_id, kind, title, message)
+		 VALUES ($1,$2,$3,$4,$5)`, pegawaiID, id, kind, judul, pesan,
+	); err != nil {
+		return err
+	}
 
 	return tx.Commit()
+}
+
+func (r *CutiRepo) Kalender(ctx context.Context, opdID int, dari, sampai string) ([]model.KalenderCuti, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT c.id, c.pegawai_id, p.nama, jc.kode, jc.nama,
+		        c.tanggal_awal::text, c.tanggal_akhir::text, c.jumlah_hari, c.status
+		 FROM cuti c
+		 JOIN pegawai p ON p.id=c.pegawai_id
+		 JOIN jenis_cuti jc ON jc.id=c.jenis_cuti_id
+		 WHERE c.opd_id=$1 AND c.status IN ($2,$3)
+		   AND c.tanggal_awal <= $5::date AND c.tanggal_akhir >= $4::date
+		 ORDER BY c.tanggal_awal, p.nama
+		 LIMIT 2000`, opdID, model.StatusPengajuan, model.StatusDisetujui, dari, sampai,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := make([]model.KalenderCuti, 0)
+	for rows.Next() {
+		var item model.KalenderCuti
+		if err := rows.Scan(&item.ID, &item.PegawaiID, &item.NamaPegawai, &item.KodeJenis, &item.NamaJenis, &item.TanggalAwal, &item.TanggalAkhir, &item.JumlahHari, &item.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
 }
 
 func (r *CutiRepo) RingkasanTransaksiKuota(ctx context.Context, pegawaiID int, kodeJenis string, tahun int) (model.RingkasanKuota, error) {

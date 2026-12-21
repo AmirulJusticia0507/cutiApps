@@ -5,18 +5,21 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { useAuth } from '@/lib/auth';
-import { opdLabel, opdSingkatan, ROLE_ADMIN, roleLabel } from '@/lib/format';
+import { api, type Notifikasi } from '@/lib/api';
+import { formatWaktu, opdLabel, opdSingkatan, ROLE_ADMIN, roleLabel } from '@/lib/format';
+import { notify } from '@/lib/notify';
 import InstallAppButton from '@/components/InstallAppButton';
 import { ChangePasswordModal } from '@/components/ChangePasswordModal';
 import { PasswordHistoryModal } from '@/components/PasswordHistoryModal';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
-type NavIconName = 'dashboard' | 'leave' | 'attendance' | 'check' | 'people' | 'report';
+type NavIconName = 'dashboard' | 'leave' | 'calendar' | 'attendance' | 'check' | 'people' | 'report';
 type NavItem = { href: string; label: string; icon: NavIconName; adminOnly?: boolean };
 
 const NAV: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
   { href: '/pengajuan', label: 'Pengajuan Cuti', icon: 'leave' },
+  { href: '/kalender', label: 'Kalender Tim', icon: 'calendar' },
   { href: '/absensi', label: 'Presensi', icon: 'attendance' },
   { href: '/verifikasi', label: 'Verifikasi Cuti', icon: 'check', adminOnly: true },
   { href: '/pegawai', label: 'Master Pegawai', icon: 'people', adminOnly: true },
@@ -27,6 +30,7 @@ function NavIcon({ name }: { name: NavIconName }) {
   const paths: Record<NavIconName, React.ReactNode> = {
     dashboard: <><rect x="3" y="3" width="8" height="8" rx="1.5" /><rect x="13" y="3" width="8" height="5" rx="1.5" /><rect x="13" y="10" width="8" height="11" rx="1.5" /><rect x="3" y="13" width="8" height="8" rx="1.5" /></>,
     leave: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h8" /></>,
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" /></>,
     attendance: <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>,
     check: <><path d="m9 12 2 2 4-4" /><circle cx="12" cy="12" r="9" /></>,
     people: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="10" cy="7" r="4" /><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,
@@ -44,6 +48,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [historyOpen, setHistoryOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<Notifikasi[]>([]);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 1024px)');
@@ -65,6 +72,42 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     if (adminBlocked) router.replace('/dashboard');
   }, [adminBlocked, router]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    const load = async () => {
+      try {
+        const result = await api<{ items: Notifikasi[]; belum_dibaca: number }>('/notifications');
+        if (active) { setNotifications(result.items); setUnreadNotifications(result.belum_dibaca); }
+      } catch { /* Retain the last notification list when the service is temporarily unavailable. */ }
+    };
+    void load();
+    const timer = window.setInterval(load, 60_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [user?.id]);
+
+  async function markAllNotificationsRead() {
+    try {
+      await api('/notifications/read-all', { method: 'POST' });
+      setNotifications((current) => current.map((item) => item.dibaca_at ? item : { ...item, dibaca_at: new Date().toISOString() }));
+      setUnreadNotifications(0);
+    } catch (error) {
+      await notify('error', 'Gagal memperbarui notifikasi', error instanceof Error ? error.message : 'Silakan coba lagi.');
+    }
+  }
+
+  async function openNotification(item: Notifikasi) {
+    setNotificationsOpen(false);
+    if (!item.dibaca_at) {
+      try {
+        await api(`/notifications/${item.id}/read`, { method: 'PATCH' });
+        setNotifications((current) => current.map((entry) => entry.id === item.id ? { ...entry, dibaca_at: new Date().toISOString() } : entry));
+        setUnreadNotifications((current) => Math.max(0, current - 1));
+      } catch { /* Navigation should still work if marking read fails. */ }
+    }
+    router.push(user?.role === ROLE_ADMIN ? '/verifikasi' : '/pengajuan');
+  }
 
   if (loading || !user || adminBlocked) {
     return (
@@ -153,6 +196,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
           <div className="ml-auto flex items-center gap-3">
             <ThemeToggle compact />
+            <div className="relative">
+              <button type="button" onClick={() => setNotificationsOpen((open) => !open)} aria-label={`Notifikasi${unreadNotifications ? `, ${unreadNotifications} belum dibaca` : ''}`} aria-expanded={notificationsOpen} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-50">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+                {unreadNotifications > 0 && <span className="absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-5 text-white">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}
+              </button>
+              {notificationsOpen && <div className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><h2 className="font-semibold text-slate-900">Notifikasi</h2>{unreadNotifications > 0 && <button type="button" onClick={() => void markAllNotificationsRead()} className="text-xs font-medium text-sky-700 hover:underline">Tandai semua dibaca</button>}</div>
+                <div className="max-h-[min(26rem,70vh)] overflow-y-auto">
+                  {notifications.length === 0 ? <p className="px-4 py-8 text-center text-sm text-slate-500">Belum ada notifikasi.</p> : notifications.map((item) => <button type="button" key={item.id} onClick={() => void openNotification(item)} className={`block w-full border-b border-slate-100 px-4 py-3 text-left transition hover:bg-slate-50 ${item.dibaca_at ? '' : 'bg-sky-50/60'}`}><span className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${item.dibaca_at ? 'bg-transparent' : 'bg-sky-600'}`} /><span><span className="block text-sm font-semibold text-slate-800">{item.judul}</span><span className="mt-0.5 block text-sm leading-5 text-slate-600">{item.pesan}</span><span className="mt-1 block text-xs text-slate-400">{formatWaktu(item.dibuat_at)}</span></span></span></button>)}
+                </div>
+              </div>}
+            </div>
             <div className="relative">
             <button
               onClick={() => setProfileOpen((v) => !v)}

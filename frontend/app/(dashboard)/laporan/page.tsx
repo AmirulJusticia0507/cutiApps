@@ -19,6 +19,7 @@ export default function LaporanPage() {
   const pegawaiWAaktif = pegawaiList.filter((pegawai) => pegawai.aktif && pegawai.nomor_wa);
   const [list, setList] = useState<CutiList | null>(null);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 100;
   const [ringkasanKuota, setRingkasanKuota] = useState<RingkasanKuota | null>(null);
@@ -37,6 +38,75 @@ export default function LaporanPage() {
   const [fJenis, setFJenis] = useState('');
   const [fStatus, setFStatus] = useState('');
   const [fPegawai, setFPegawai] = useState('');
+
+  function filteredParams(nextPage: number) {
+    const params = new URLSearchParams({ limit: String(pageSize), page: String(nextPage) });
+    if (tanggalAwal) params.set('tanggal_awal', tanggalAwal);
+    if (tanggalAkhir) params.set('tanggal_akhir', tanggalAkhir);
+    if (fJenis) params.set('jenis_cuti', fJenis);
+    if (fStatus) params.set('status', fStatus);
+    if (isAdmin && fPegawai) params.set('pegawai_id', fPegawai);
+    return params;
+  }
+
+  async function fetchAllFilteredRows() {
+    const first = await api<CutiList>(`/cuti?${filteredParams(1).toString()}`);
+    const rows = [...first.data];
+    const totalPages = Math.ceil(first.total / pageSize);
+    for (let nextPage = 2; nextPage <= totalPages; nextPage++) {
+      const result = await api<CutiList>(`/cuti?${filteredParams(nextPage).toString()}`);
+      rows.push(...result.data);
+    }
+    return rows;
+  }
+
+  async function exportExcel() {
+    setExporting(true);
+    try {
+      const rows = await fetchAllFilteredRows();
+      const columns = ['Nomor WhatsApp', 'Nama', 'OPD', 'Jenis Cuti', 'Tanggal Awal', 'Tanggal Akhir', 'Hari', 'Status', 'Alasan'];
+      const statusName: Record<number, string> = { 1: 'Pengajuan', 2: 'Disetujui', 3: 'Ditolak' };
+      const escapeCell = (raw: unknown) => {
+        let value = String(raw ?? '');
+        if (/^[\s]*[=+\-@]/.test(value)) value = `'${value}`;
+        return `"${value.replaceAll('"', '""')}"`;
+      };
+      const lines = [columns, ...rows.map((item) => [item.nomor_wa, item.nama_pegawai, item.opd?.nama, item.jenis_cuti?.nama, item.tanggal_awal, item.tanggal_akhir, item.jumlah_hari, statusName[item.status] ?? 'Tidak diketahui', item.alasan])];
+      const content = `\uFEFF${lines.map((line) => line.map(escapeCell).join(',')).join('\r\n')}`;
+      const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `laporan-cuti-${new Date().toISOString().slice(0, 10)}.csv`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      await notify('success', 'Ekspor selesai', `${rows.length} baris laporan siap dibuka di Excel.`);
+    } catch (error) {
+      await notify('error', 'Ekspor gagal', error instanceof Error ? error.message : 'Gagal mengunduh laporan.');
+    } finally { setExporting(false); }
+  }
+
+  async function printPdf() {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      await notify('warning', 'Jendela cetak diblokir', 'Izinkan pop-up untuk halaman ini lalu coba lagi.');
+      return;
+    }
+    setExporting(true);
+    try {
+      const rows = await fetchAllFilteredRows();
+      const statusName: Record<number, string> = { 1: 'Pengajuan', 2: 'Disetujui', 3: 'Ditolak' };
+      const escapeHtml = (raw: unknown) => String(raw ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
+      const tableRows = rows.map((item) => `<tr><td>${escapeHtml(item.nomor_wa)}</td><td>${escapeHtml(item.nama_pegawai)}</td><td>${escapeHtml(item.opd?.nama)}</td><td>${escapeHtml(item.jenis_cuti?.nama)}</td><td>${escapeHtml(formatTanggal(item.tanggal_awal))} – ${escapeHtml(formatTanggal(item.tanggal_akhir))}</td><td class="num">${item.jumlah_hari}</td><td>${escapeHtml(statusName[item.status] ?? 'Tidak diketahui')}</td></tr>`).join('');
+      printWindow.document.open();
+      printWindow.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan Cuti</title><style>body{font:12px Arial,sans-serif;color:#172033;margin:24px}h1{font-size:20px;margin:0 0 6px}p{color:#526177;margin:0 0 16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccd4df;padding:7px;text-align:left;vertical-align:top}th{background:#eef3f8;font-size:10px;text-transform:uppercase}.num{text-align:right}@page{size:A4 landscape;margin:12mm}thead{display:table-header-group}tr{break-inside:avoid}</style></head><body><h1>Laporan Cuti</h1><p>Ekspor ${new Date().toLocaleString('id-ID')} · ${rows.length} pengajuan</p><table><thead><tr><th>WhatsApp</th><th>Nama</th><th>OPD</th><th>Jenis Cuti</th><th>Tanggal</th><th>Hari</th><th>Status</th></tr></thead><tbody>${tableRows || '<tr><td colspan="7">Tidak ada data untuk filter ini.</td></tr>'}</tbody></table></body></html>`);
+      printWindow.document.close();
+      window.setTimeout(() => { printWindow.focus(); printWindow.print(); }, 250);
+    } catch (error) {
+      printWindow.close();
+      await notify('error', 'Ekspor PDF gagal', error instanceof Error ? error.message : 'Gagal menyiapkan laporan cetak.');
+    } finally { setExporting(false); }
+  }
 
   useEffect(() => {
     setKuotaYear(new Date().getFullYear());
@@ -251,10 +321,14 @@ export default function LaporanPage() {
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
           <span className="text-sm text-slate-500">
             Total: <strong className="text-slate-800">{list?.total ?? 0}</strong> pengajuan
           </span>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void exportExcel()} disabled={exporting || loading} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50">{exporting ? 'Menyiapkan…' : 'Ekspor Excel (CSV)'}</button>
+            <button type="button" onClick={() => void printPdf()} disabled={exporting || loading} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50">Cetak / PDF</button>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1020px] text-sm">

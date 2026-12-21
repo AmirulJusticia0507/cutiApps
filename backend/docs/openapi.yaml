@@ -25,6 +25,10 @@ tags:
     description: Pengajuan, verifikasi, lampiran, dan laporan cuti
   - name: Dashboard
     description: Ringkasan pengajuan untuk halaman dashboard
+  - name: Kalender
+    description: Kalender cuti pegawai satu OPD
+  - name: Notifikasi
+    description: Notifikasi pengajuan dan keputusan cuti
 
 components:
   securitySchemes:
@@ -958,6 +962,90 @@ paths:
                     hari_disetujui: { type: integer }
         '401':
           $ref: '#/components/responses/Unauthorized'
+
+  /calendar/cuti:
+    get:
+      tags: [Kalender]
+      summary: Kalender cuti pegawai pada OPD pengguna
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: dari
+          required: true
+          schema: { type: string, format: date }
+        - in: query
+          name: sampai
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Cuti menunggu dan disetujui yang beririsan dengan rentang tanggal
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: integer }
+                    pegawai_id: { type: integer }
+                    nama_pegawai: { type: string }
+                    kode_jenis_cuti: { type: string }
+                    nama_jenis_cuti: { type: string }
+                    tanggal_awal: { type: string, format: date }
+                    tanggal_akhir: { type: string, format: date }
+                    jumlah_hari: { type: integer }
+                    status: { type: integer, enum: [1, 2] }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /notifications:
+    get:
+      tags: [Notifikasi]
+      summary: Daftar notifikasi pengguna dan jumlah belum dibaca
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Maksimal 30 notifikasi terbaru untuk pengguna aktif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { type: object } }
+                  belum_dibaca: { type: integer }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifikasi]
+      summary: Tandai notifikasi sebagai dibaca
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Notifikasi ditandai telah dibaca }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /notifications/read-all:
+    post:
+      tags: [Notifikasi]
+      summary: Tandai semua notifikasi sebagai dibaca
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Seluruh notifikasi belum dibaca diperbarui }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /cuti:
     get:

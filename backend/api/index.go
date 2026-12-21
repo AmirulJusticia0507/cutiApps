@@ -58,6 +58,7 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 			Presensi:        repository.NewPresensiRepo(db),
 			Security:        repository.NewSecurityRepo(db),
 			Passkey:         repository.NewPasskeyRepo(db),
+			Notifications:   repository.NewNotificationRepo(db),
 		}
 		app = router.New(cfg, mgr, repos)
 	})

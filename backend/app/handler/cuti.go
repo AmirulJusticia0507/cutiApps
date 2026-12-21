@@ -122,6 +122,23 @@ func (h *CutiHandler) RingkasanPerJenis(c *gin.Context) {
 	httpx.OK(c, http.StatusOK, result)
 }
 
+func (h *CutiHandler) Kalender(c *gin.Context) {
+	claims, _ := middleware.Claims(c)
+	dari, errDari := service.ParseDate(c.Query("dari"))
+	sampai, errSampai := service.ParseDate(c.Query("sampai"))
+	if errDari != nil || errSampai != nil || !service.ValidRentang(dari, sampai) || sampai.Sub(dari) > 62*24*time.Hour {
+		httpx.Error(c, http.StatusBadRequest, "rentang kalender tidak valid atau melebihi 63 hari")
+		return
+	}
+	items, err := h.repo.Kalender(c.Request.Context(), claims.OPDID, dari.Format(service.DateLayout), sampai.Format(service.DateLayout))
+	if err != nil {
+		log.Printf("gagal mengambil kalender cuti OPD %d: %v", claims.OPDID, err)
+		httpx.Error(c, http.StatusInternalServerError, "gagal mengambil kalender cuti")
+		return
+	}
+	httpx.OK(c, http.StatusOK, items)
+}
+
 // KuotaTransaksi: GET /api/kuota/transaksi
 func (h *CutiHandler) KuotaTransaksi(c *gin.Context) {
 	claims, _ := middleware.Claims(c)
@@ -337,6 +354,7 @@ func (h *CutiHandler) Create(c *gin.Context) {
 	id, err := h.repo.Create(c.Request.Context(), repository.CutiCreate{
 		PegawaiID:    targetPegawaiID,
 		OPDID:        opdID,
+		SubmittedBy:  claims.PegawaiID,
 		JenisCutiID:  jenis.ID,
 		TanggalAwal:  awalStr,
 		TanggalAkhir: akhirStr,

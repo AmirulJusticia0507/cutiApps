@@ -39,6 +39,7 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 	refH := handler.NewReferensiHandler(repos.Referensi)
 	pegH := handler.NewPegawaiHandler(repos.Pegawai, repos.PasswordHistory)
 	cutiH := handler.NewCutiHandler(repos.Cuti, repos.Pegawai, repos.Referensi, cfg)
+	notificationH := handler.NewNotificationHandler(repos.Notifications)
 	presensiH := handler.NewPresensiHandler(repos.Presensi, repos.Pegawai, repos.Referensi, cfg)
 
 	api := r.Group("/api")
@@ -55,6 +56,9 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 		authed.Use(middleware.Auth(mgr, repos.Pegawai))
 		{
 			authed.GET("/auth/me", authH.Me)
+			authed.GET("/notifications", notificationH.List)
+			authed.PATCH("/notifications/:id/read", notificationH.MarkRead)
+			authed.POST("/notifications/read-all", notificationH.MarkAllRead)
 			authed.GET("/auth/passkeys", passkeyH.Passkeys)
 			authed.POST("/auth/passkeys/registration/options", passkeyH.RegistrationOptions)
 			authed.POST("/auth/passkeys/registration/verify", passkeyH.FinishRegistration)
@@ -103,6 +107,7 @@ func New(cfg config.Config, mgr *auth.Manager, repos Repos) *gin.Engine {
 			// Dapat diakses admin maupun pegawai (dengan pembatasan data di handler).
 			authed.GET("/cuti", cutiH.List)
 			authed.GET("/dashboard/ringkasan-cuti", cutiH.RingkasanPerJenis)
+			authed.GET("/calendar/cuti", cutiH.Kalender)
 			authed.GET("/kuota/transaksi", cutiH.KuotaTransaksi)
 			authed.GET("/cuti/:id", cutiH.Get)
 			authed.POST("/cuti", cutiH.Create)
@@ -123,4 +128,5 @@ type Repos struct {
 	Presensi        *repository.PresensiRepo
 	Security        *repository.SecurityRepo
 	Passkey         *repository.PasskeyRepo
+	Notifications   *repository.NotificationRepo
 }
